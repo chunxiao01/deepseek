@@ -1,0 +1,120 @@
+import { ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
+import { useRef } from '../lib/vue-compat.js'
+
+/** 窄于 768px 按移动端布局 */
+const query = window.matchMedia('not all and (min-width: 768px)')
+
+const isMobile = ref(query.matches)
+query.addEventListener('change', () => {
+  isMobile.value = query.matches
+})
+
+export const useIsMobile = (): Readonly<Ref<boolean>> => isMobile
+
+const preventPageScroll = (event: TouchEvent) => {
+  if (event.touches.length !== 1) {
+    return
+  }
+  for (
+    let element = event.target instanceof Element ? event.target : null;
+    element && element !== document.body;
+    element = element.parentElement
+  ) {
+    const style = getComputedStyle(element)
+    const scrollsY =
+      /auto|scroll/.test(style.overflowY) && element.scrollHeight > element.clientHeight
+    const scrollsX =
+      /auto|scroll/.test(style.overflowX) && element.scrollWidth > element.clientWidth
+    if (scrollsY || scrollsX) {
+      return
+    }
+  }
+  event.preventDefault()
+}
+
+/** 阻止移动端整页滚动，保留内部可滚动区域的滚动和双指缩放。 */
+export const usePreventPageScroll = (enabled: MaybeRefOrGetter<boolean>) => {
+  watch(
+    () => toValue(enabled),
+    (active, _previous, onCleanup) => {
+      if (!active) {
+        return
+      }
+      document.addEventListener('touchmove', preventPageScroll, { passive: false })
+      onCleanup(() => document.removeEventListener('touchmove', preventPageScroll))
+    },
+    { immediate: true, flush: 'post' },
+  )
+}
+
+/** 移动端页面跟随视觉视口，键盘弹出后顶栏和输入框仍留在可见区域。 */
+export const useMobileViewport = (enabled: MaybeRefOrGetter<boolean>) => {
+  const frameRef = useRef<HTMLDivElement>(null)
+
+  watch(
+    () => toValue(enabled),
+    (active, _previous, onCleanup) => {
+      const frame = frameRef.current
+      if (!active || !frame) {
+        return
+      }
+      const viewport = window.visualViewport
+      const inputSelector = 'textarea, input:not([type="file"])'
+      let animationFrame = 0
+      const reset = () => {
+        frame.style.removeProperty('--app-viewport-height')
+        frame.style.removeProperty('--app-viewport-top')
+      }
+      const update = () => {
+        // 双指缩放由浏览器处理，保持当前布局尺寸。
+        if (viewport && viewport.scale !== 1) {
+          return
+        }
+        // 失焦后直接恢复 CSS 的全高布局，不等 Safari 收键盘后的 resize。
+        if (!document.activeElement?.matches(inputSelector)) {
+          reset()
+          return
+        }
+        frame.style.setProperty(
+          '--app-viewport-height',
+          `${viewport?.height ?? window.innerHeight}px`
+        )
+        frame.style.setProperty('--app-viewport-top', `${viewport?.offsetTop ?? 0}px`)
+      }
+      const scheduleFrame = () => {
+        cancelAnimationFrame(animationFrame)
+        animationFrame = requestAnimationFrame(update)
+      }
+      const schedule = () => {
+        // 先同步跟上键盘动画，下一帧再校准 Safari 延迟更新的视口读数。
+        update()
+        scheduleFrame()
+      }
+      const onFocusIn = () => {
+        if (document.activeElement?.matches(inputSelector)) {
+          schedule()
+        }
+      }
+
+      update()
+      viewport?.addEventListener('resize', schedule)
+      viewport?.addEventListener('scroll', schedule)
+      window.addEventListener('resize', schedule)
+      document.addEventListener('focusin', onFocusIn)
+      // 等点击和焦点切换完成，避免按钮移动、或切换输入框时短暂恢复全高。
+      document.addEventListener('focusout', scheduleFrame)
+      onCleanup(() => {
+        cancelAnimationFrame(animationFrame)
+        viewport?.removeEventListener('resize', schedule)
+        viewport?.removeEventListener('scroll', schedule)
+        window.removeEventListener('resize', schedule)
+        document.removeEventListener('focusin', onFocusIn)
+        document.removeEventListener('focusout', scheduleFrame)
+        reset()
+      })
+    },
+    { immediate: true, flush: 'post' }
+  )
+
+  return frameRef
+}
