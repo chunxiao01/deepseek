@@ -1,0 +1,368 @@
+<script setup lang="ts">
+import clsx from 'clsx'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import {
+  IconGlobeLanguageOutline14,
+  IconPaperclipOutline16,
+  IconSendOutline16,
+  IconStopFill16,
+  IconThinkOutline14,
+} from '@/components/base/icons'
+import { setSearch, setThinking, useSettingsStore } from '@/stores/settings'
+import { useIsMobile } from '@/composables/useViewport'
+import { compactSession, sendMessage, stopCompact, stopReply } from '@/services/chat'
+import { useChatStore } from '@/stores/chat'
+import {
+  addDraftFiles,
+  clearDraft,
+  EMPTY_DRAFT,
+  getDraft,
+  prepareDraftMessage,
+  removeDraftAttachment,
+  retryDraftAttachment,
+  setDraftText,
+  useDraftsStore,
+} from '@/stores/drafts'
+import { stopReadAloud } from '@/services/speech'
+import IconButton from '@/components/base/IconButton.vue'
+import Tooltip from '@/components/base/Tooltip.vue'
+import { ensureApiKey } from '@/stores/settingsDialog'
+import { useFileDrop } from '@/composables/useFileDrop'
+import DragMask from './DragMask.vue'
+import { showToast } from '@/stores/toast'
+import { ACCEPT } from '@/services/attachments'
+import { useUploadsStore } from '@/stores/attachments'
+import DraftAttachments from './DraftAttachments.vue'
+import { useVoiceInput } from '@/composables/useVoiceInput'
+import VoiceButton from './VoiceButton.vue'
+import Spectrum from './Spectrum.vue'
+import { useTranslate } from '@/i18n'
+import styles from './ChatInput.module.css'
+
+/** 输入框：自适应高度的文本框 + 文件 + 深度思考与智能搜索开关 + 语音输入 + 发送 / 停止 */
+defineOptions({ inheritAttrs: false })
+
+const props = defineProps<{ sessionId: string | null }>()
+
+const t = useTranslate()
+const sessionId = computed(() => props.sessionId)
+const chatStore = useChatStore()
+const settingsStore = useSettingsStore()
+const { importingHistory, streaming: streamingSessions, compacting: compactingSessions } =
+  storeToRefs(chatStore)
+const { thinking, search, locale } = storeToRefs(settingsStore)
+const { drafts } = storeToRefs(useDraftsStore())
+const { tasks } = storeToRefs(useUploadsStore())
+const draft = computed(() => drafts.value.get(sessionId.value) ?? EMPTY_DRAFT)
+const text = computed(() => draft.value.text)
+const attachments = computed(() => draft.value.attachments)
+const setText = (value: string) => setDraftText(sessionId.value, value)
+const draftReady = computed(() => prepareDraftMessage(draft.value, tasks.value) !== null)
+const streaming = computed(
+  () => sessionId.value !== null && Object.hasOwn(streamingSessions.value, sessionId.value)
+)
+const compacting = computed(
+  () => sessionId.value !== null && Object.hasOwn(compactingSessions.value, sessionId.value)
+)
+const busy = computed(() => streaming.value || compacting.value)
+const isMobile = useIsMobile()
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const togglesRef = ref<HTMLDivElement | null>(null)
+
+let toggleObserver: ResizeObserver | null = null
+
+const updateToggleLabels = () => {
+  toggleObserver?.disconnect()
+  toggleObserver = null
+  const toggles = togglesRef.value
+  if (!toggles) {
+    return
+  }
+
+  const updateLabels = () => {
+    toggles.classList.remove(styles.collapsedToggles!)
+    toggles.classList.toggle(styles.collapsedToggles!, toggles.scrollWidth > toggles.clientWidth)
+  }
+
+  updateLabels()
+  const observer = new ResizeObserver(updateLabels)
+  observer.observe(toggles)
+  toggleObserver = observer
+}
+
+onMounted(updateToggleLabels)
+watch(locale, updateToggleLabels, { flush: 'post' })
+onBeforeUnmount(() => toggleObserver?.disconnect())
+
+const acceptFiles = (files: File[]) => {
+  if (files.length === 0 || chatStore.importingHistory || !ensureApiKey()) {
+    return
+  }
+  const error = addDraftFiles(sessionId.value, files, settingsStore.apiKey ?? '')
+  if (error) {
+    showToast(error)
+  }
+}
+const retryFile = (id: string) => {
+  if (!chatStore.importingHistory && ensureApiKey()) {
+    retryDraftAttachment(sessionId.value, id, settingsStore.apiKey ?? '')
+  }
+}
+const removeFile = (id: string) => {
+  if (!chatStore.importingHistory) {
+    removeDraftAttachment(sessionId.value, id)
+  }
+}
+const dragging = useFileDrop(acceptFiles)
+
+/** 转写结果插入到光标处，并把光标移到插入内容之后 */
+const voice = useVoiceInput((transcript) => {
+  const textarea = textareaRef.value
+  const current = getDraft(sessionId.value).text
+  const start = textarea?.selectionStart ?? current.length
+  const end = textarea?.selectionEnd ?? current.length
+  setText(current.slice(0, start) + transcript + current.slice(end))
+  requestAnimationFrame(() => {
+    textarea?.focus({ preventScroll: true })
+    textarea?.setSelectionRange(start + transcript.length, start + transcript.length)
+  })
+})
+
+// 欢迎页导入后会话 ID 不变，不能依赖卸载取消语音；订阅开始事件也覆盖快速完成的导入。
+const cancelVoice = voice.cancel
+watch(
+  () => chatStore.importingHistory,
+  (now, previous) => {
+    if (now && !previous) {
+      cancelVoice()
+    }
+  },
+  { flush: 'sync' }
+)
+
+// 移动端录音时用频谱替代输入框内容
+const recording = computed(() => voice.status === 'recording')
+
+// 排队、上传中或上传失败的附件都留在输入框，全部上传成功后才能发送
+const canSend = computed(
+  () => !importingHistory.value && !busy.value && voice.status === 'idle' && draftReady.value
+)
+
+const focusInput = () => {
+  if (isMobile.value) {
+    textareaRef.value?.blur()
+  } else {
+    textareaRef.value?.focus()
+  }
+}
+
+const send = () => {
+  const id = sessionId.value
+  if (chatStore.importingHistory || voice.status !== 'idle' || busy.value) {
+    return
+  }
+  // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。
+  const currentDraft = getDraft(id)
+  // /compact 在发送请求前拦截：不追加消息，直接压缩当前分支的上下文。
+  if (currentDraft.text.trim() === '/compact') {
+    if (currentDraft.attachments.length > 0) {
+      showToast({ key: 'compactAttachments', type: 'error' })
+      return
+    }
+    if (id === null) {
+      showToast({ key: 'compactNoSession', type: 'error' })
+      return
+    }
+    if (!ensureApiKey()) {
+      return
+    }
+    const result = compactSession(id)
+    if (result === 'started') {
+      clearDraft(id)
+      stopReadAloud()
+      focusInput()
+    } else if (result === 'empty') {
+      showToast({ key: 'compactNothing', type: 'error' })
+    } else if (result === 'busy') {
+      showToast({ key: 'compactBusy', type: 'error' })
+    }
+    return
+  }
+  if (!prepareDraftMessage(currentDraft, tasks.value)) {
+    return
+  }
+  if (!ensureApiKey() || !sendMessage(id)) {
+    return
+  }
+  stopReadAloud()
+  focusInput()
+}
+
+const stopGeneration = () => {
+  const id = sessionId.value
+  if (id === null) {
+    return
+  }
+  stopReadAloud()
+  if (streaming.value) {
+    stopReply(id)
+  } else {
+    stopCompact(id)
+  }
+}
+
+const onWrapperClick = (event: MouseEvent) => {
+  if (event.target === event.currentTarget) {
+    textareaRef.value?.focus({ preventScroll: true })
+  }
+}
+
+const onTextInput = (event: Event) => {
+  setText((event.target as HTMLTextAreaElement).value)
+}
+
+const onTextareaMousedown = (event: MouseEvent) => {
+  // 首次点击时手动聚焦，避免 Safari 把整个页面滚到输入框位置。
+  if (
+    isMobile.value &&
+    event.button === 0 &&
+    document.activeElement !== event.currentTarget
+  ) {
+    event.preventDefault()
+    ;(event.currentTarget as HTMLTextAreaElement).focus({ preventScroll: true })
+  }
+}
+
+const onTextareaKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault()
+    send()
+  }
+}
+
+const onTextareaPaste = (event: ClipboardEvent) => {
+  const files = Array.from(event.clipboardData?.files ?? [])
+  if (files.length > 0) {
+    event.preventDefault()
+    acceptFiles(files)
+  }
+}
+
+const onVoiceClick = () => {
+  if (voice.status !== 'idle' || (!chatStore.importingHistory && ensureApiKey())) {
+    void voice.toggle()
+  }
+}
+
+const onPickFile = () => {
+  if (ensureApiKey()) {
+    fileInputRef.value?.click()
+  }
+}
+
+const onFileInputChange = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  acceptFiles(Array.from(input.files ?? []))
+  input.value = ''
+}
+</script>
+
+<template>
+  <div
+    :class="clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)"
+    @click="onWrapperClick"
+  >
+    <DraftAttachments :items="attachments" :on-retry="retryFile" :on-remove="removeFile" />
+    <div :class="styles.textareaWrapper">
+      <textarea
+        ref="textareaRef"
+        :class="clsx(styles.textarea, recording && isMobile && styles.textareaHidden)"
+        :placeholder="t('chatInputPlaceholderChat')"
+        :rows="2"
+        :autofocus="!isMobile"
+        :disabled="importingHistory"
+        :value="text"
+        @input="onTextInput"
+        @mousedown="onTextareaMousedown"
+        @keydown="onTextareaKeydown"
+        @paste="onTextareaPaste"
+      />
+      <Spectrum v-if="recording && isMobile" :get-analyser="voice.getAnalyser" />
+      <div :class="styles.mirror" aria-hidden="true">{{ text + '\n' }}</div>
+    </div>
+    <div :class="styles.functionRow">
+      <div ref="togglesRef" :class="styles.toggles">
+        <Tooltip :content="t('deactivatedThinkTooltip')">
+          <button
+            type="button"
+            :class="clsx(styles.toggle, thinking && styles.selected)"
+            :aria-label="t('thinkingSwitch')"
+            :aria-pressed="thinking"
+            @click="setThinking(!thinking)"
+          >
+            <IconThinkOutline14 />
+            <span :class="styles.toggleLabel">{{ t('thinkingSwitch') }}</span>
+          </button>
+        </Tooltip>
+        <Tooltip :content="t('deactivatedSearchTooltip')">
+          <button
+            type="button"
+            :class="clsx(styles.toggle, search && styles.selected)"
+            :aria-label="t('search')"
+            :aria-pressed="search"
+            @click="setSearch(!search)"
+          >
+            <IconGlobeLanguageOutline14 />
+            <span :class="styles.toggleLabel">{{ t('search') }}</span>
+          </button>
+        </Tooltip>
+      </div>
+      <div :class="styles.right">
+        <VoiceButton
+          :status="voice.status"
+          :disabled="!voice.available"
+          :seconds="voice.seconds"
+          :on-click="onVoiceClick"
+        />
+        <IconButton
+          size="m"
+          tone="primary"
+          :icon="IconPaperclipOutline16"
+          :tooltip="t('uploadFile')"
+          :disabled="importingHistory"
+          @click="onPickFile"
+        />
+        <input
+          ref="fileInputRef"
+          type="file"
+          multiple
+          hidden
+          :accept="ACCEPT"
+          @change="onFileInputChange"
+        />
+        <button
+          v-if="busy && sessionId"
+          type="button"
+          :class="styles.sendButton"
+          :aria-label="compacting ? t('compactStop') : t('chatInputStopButtonTooltip')"
+          @click="stopGeneration"
+        >
+          <IconStopFill16 />
+        </button>
+        <button
+          v-else
+          type="button"
+          :class="clsx(styles.sendButton, !canSend && styles.disabled)"
+          :aria-label="t('send')"
+          :aria-disabled="!canSend"
+          @click="send"
+        >
+          <IconSendOutline16 />
+        </button>
+      </div>
+    </div>
+    <DragMask v-if="dragging" />
+  </div>
+</template>

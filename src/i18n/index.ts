@@ -1,4 +1,6 @@
-import { useSettings } from '../services/settings.js'
+import { storeToRefs } from 'pinia'
+import { resolvePinia } from '@/stores/pinia'
+import { useSettingsStore } from '@/stores/settings'
 import { en } from './en.js'
 import { zh } from './zh.js'
 
@@ -29,10 +31,10 @@ const translators = {
 
 /** 返回的翻译函数在渲染 / 事件中调用时会读取响应式语言，切换语言即自动更新。 */
 export const useTranslate = () => {
-  const locale = useSettings((state) => state.locale)
+  const { locale } = storeToRefs(useSettingsStore(resolvePinia()))
   return (key: TranslationKey, params?: TranslationParams): string =>
     translators[locale.value](key, params)
 }
 
 export const translate = (key: TranslationKey, params?: TranslationParams): string =>
-  translators[useSettings.getState().locale](key, params)
+  translators[useSettingsStore(resolvePinia()).locale](key, params)

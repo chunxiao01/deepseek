@@ -22,6 +22,19 @@ export default defineConfigWithVueTs(
   vueTsConfigs.recommended,
 
   {
+    name: 'app/rule-adjustments',
+    rules: {
+      // 沿用原项目既有组件名（Button、Modal、Toast 等），不为满足命名规则重命名公共组件。
+      'vue/multi-word-component-names': 'off',
+      // `_class` / `_className` 是刻意解构丢弃的 attrs，其余未使用变量仍报错。
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+
+  {
     ...pluginVitest.configs.recommended,
     files: ['src/**/__tests__/*'],
   },

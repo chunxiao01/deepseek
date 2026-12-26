@@ -1,5 +1,5 @@
-import { isTranslationKey, translate } from '../../i18n/index.js'
-import { classifyStatus } from '../api/errors.js'
+import { isTranslationKey, translate } from '@/i18n'
+import { classifyStatus } from '@/services/api/errors'
 import type { AssistantMessage } from './types.js'
 
 export type Notice = {

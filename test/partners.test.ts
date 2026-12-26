@@ -10,8 +10,9 @@ import {
   removePartner,
   setActivePartner,
   updatePartner,
-  usePartners,
-} from '../src/services/partners.js'
+  usePartnersStore,
+} from '../src/stores/partners.js'
+import { pinia } from '../src/stores/pinia.js'
 
 const user = (id: string, content: string): UserMessage => ({
   id,
@@ -48,11 +49,12 @@ test('压缩摘要追加在搭档提示词之后', () => {
 })
 
 test('搭档的新增、编辑、删除与选中', () => {
+  const partnersStore = () => usePartnersStore(pinia)
   const partner = addPartner()
-  assert.equal(usePartners.getState().partners.length, 1)
+  assert.equal(partnersStore().partners.length, 1)
 
   updatePartner(partner.id, { name: '代码搭档', systemPrompt: '你是代码搭档', phi: '别写注释' })
-  const saved = usePartners.getState().partners[0]
+  const saved = partnersStore().partners[0]
   assert.equal(saved?.name, '代码搭档')
   assert.equal(saved?.systemPrompt, '你是代码搭档')
 
@@ -60,9 +62,9 @@ test('搭档的新增、编辑、删除与选中', () => {
   assert.equal(activePartner()?.id, partner.id)
 
   removePartner(partner.id)
-  assert.equal(usePartners.getState().partners.length, 0)
+  assert.equal(partnersStore().partners.length, 0)
   // 删除当前搭档后自动取消选中
-  assert.equal(usePartners.getState().activeId, null)
+  assert.equal(partnersStore().activeId, null)
   assert.equal(activePartner(), undefined)
 })
 

@@ -1,15 +1,17 @@
-import { formatDate } from '../../utils/format.js'
-import * as db from './db.js'
-import type { ArchiveInspection } from './history/inspectArchive.js'
-import type { ImportSource } from './history/source.js'
-import type { ImportProgressCallback } from './history/importArchive.js'
-import { replaceHistory, useChatStore } from './store.js'
-import type { Session } from './types.js'
+import { formatDate } from '@/utils/format'
+import * as db from '@/services/storage/chatDb'
+import type { ArchiveInspection } from '@/services/history/inspectArchive'
+import type { ImportSource } from '@/services/history/source'
+import type { ImportProgressCallback } from '@/services/history/importArchive'
+import { replaceHistory } from './actions'
+import { useChatStore } from '@/stores/chat'
+import { resolvePinia } from '@/stores/pinia'
+import type { Session } from './types'
 
-export type { ArchiveInspection, ArchiveSessionPreview } from './history/inspectArchive.js'
-export { BackupError } from './history/errors.js'
-export type { ImportSource } from './history/source.js'
-export { directorySource, zipSource } from './history/source.js'
+export type { ArchiveInspection, ArchiveSessionPreview } from '@/services/history/inspectArchive'
+export { BackupError } from '@/services/history/errors'
+export type { ImportSource } from '@/services/history/source'
+export { directorySource, zipSource } from '@/services/history/source'
 
 // 导入、导出与全部删除串行处理，避免读取归档时数据被清空或两个替换事务交错。
 let backupQueue: Promise<unknown> = Promise.resolve()
@@ -26,7 +28,7 @@ const backupFileName = (date: Date) => `deepseek_data-${formatDate(date)}.zip`
 export const exportHistory = (): Promise<{ name: string; blob: Blob }> =>
   enqueueBackup(async () => {
     // 列表和已加载内容保留导出开始时的快照；未打开的会话逐条读取，不填满详情缓存。
-    const { sessions, sessionCache } = useChatStore.getState()
+    const { sessions, sessionCache } = useChatStore(resolvePinia())
     async function* readSessions(): AsyncGenerator<Session> {
       for (const summary of sessions) {
         const session = Object.hasOwn(sessionCache, summary.id)
@@ -39,7 +41,7 @@ export const exportHistory = (): Promise<{ name: string; blob: Blob }> =>
         yield { ...session, ...summary }
       }
     }
-    const { exportArchive } = await import('./history/exportArchive.js')
+    const { exportArchive } = await import('@/services/history/exportArchive')
     const now = new Date()
     const blob = await exportArchive(readSessions())
     return { name: backupFileName(now), blob }
@@ -51,7 +53,7 @@ export const exportHistory = (): Promise<{ name: string; blob: Blob }> =>
  */
 export const inspectHistory = (source: ImportSource): Promise<ArchiveInspection> =>
   enqueueBackup(async () => {
-    const { inspectArchive } = await import('./history/inspectArchive.js')
+    const { inspectArchive } = await import('@/services/history/inspectArchive')
     return inspectArchive(source)
   })
 
@@ -68,7 +70,7 @@ export const importHistory = (
     if (options.sessionIds?.size === 0) {
       return 0
     }
-    const { checkArchiveFormat, importArchive } = await import('./history/importArchive.js')
+    const { checkArchiveFormat, importArchive } = await import('@/services/history/importArchive')
     await checkArchiveFormat(source)
     return replaceHistory(() => importArchive(source, options))
   })

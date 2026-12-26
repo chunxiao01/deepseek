@@ -1,5 +1,6 @@
 # DeepSeek Chat — Vue 3
 原版：[chat-demo](https://github.com/deepseek-ai/chat-demo)
+
 基于：[chat-plus](https://github.com/Artificialheaven/chat-plus/)迁移为vue3项目
 
 
@@ -12,6 +13,7 @@
 - 安全审核、上下文自动压缩与 `/compact` 命令。
 - 多搭档：系统提示词、历史后指令与开场白。
 - 简体中文 / 英文、浅色 / 深色主题、移动端布局、位置设置、历史 ZIP 导入导出。
+
 
 ## 许可证
 

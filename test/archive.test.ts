@@ -1,10 +1,10 @@
 import './setup.js'
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
-import * as db from '../src/services/chat/db.js'
-import { BackupError } from '../src/services/chat/history/errors.js'
-import { importArchive } from '../src/services/chat/history/importArchive.js'
-import { inspectArchive } from '../src/services/chat/history/inspectArchive.js'
+import * as db from '../src/services/storage/chatDb.js'
+import { BackupError } from '../src/services/history/errors.js'
+import { importArchive } from '../src/services/history/importArchive.js'
+import { inspectArchive } from '../src/services/history/inspectArchive.js'
 import { archiveFiles, dirOf, zipOf } from './fixtures.js'
 
 const sessionIdsAfterCommit = async (): Promise<string[]> =>

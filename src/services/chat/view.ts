@@ -1,12 +1,12 @@
-import { translate } from '../../i18n/index.js'
-import { isWebUrl } from '../../utils/url.js'
+import { translate } from '@/i18n'
+import { isWebUrl } from '@/utils/url'
 import type {
   ServerToolKind,
   TextCitation,
   WebFetchToolResultBlock,
   WebSearchResult,
   WebSearchToolResultBlock,
-} from '../api/types.js'
+} from '@/services/api/types'
 import type { AssistantMessage, ThinkingPart } from './types.js'
 
 /**

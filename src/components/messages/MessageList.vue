@@ -1,0 +1,255 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useIsMobile } from '@/composables/useViewport'
+import { buildMessageVersions, getVisibleMessages, type MessageVersions } from '@/services/chat'
+import { getActiveCompaction } from '@/services/chat'
+import { compactSession, selectMessageVersion, stopCompact } from '@/services/chat'
+import { useChatStore } from '@/stores/chat'
+import type { Message, Session } from '@/services/chat'
+import { closeSearchPanel } from '@/stores/searchPanel'
+import { provideScrollToBottom } from '@/composables/useScrollToBottom'
+import AssistantMessage from './AssistantMessage.vue'
+import CompactionMessage from './CompactionMessage.vue'
+import UserMessage from './UserMessage.vue'
+import styles from './MessageList.module.css'
+
+/**
+ * 会话共用可重试的附件上传失败入口，覆盖当前提问与历史消息中的附件。
+ * 点击后按失败的回答重新补传附件并请求。
+ */
+const getUploadRetryId = (messages: Message[], streaming: boolean) => {
+  const last = messages.at(-1)
+  return !streaming &&
+    last?.role === 'assistant' &&
+    last.status === 'error' &&
+    last.error?.kind === 'upload' &&
+    last.error.retryable
+    ? last.id
+    : null
+}
+
+/** 距底部小于该值时视为在底部，流式内容增长时跟随 */
+const STICKY_THRESHOLD = 40
+const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
+
+const props = defineProps<{
+  session: Session
+  streaming: boolean
+}>()
+
+const isMobile = useIsMobile()
+// Vue 在更新时先递归处理子节点，移回旧节点的 ref 会被随后清空。这里给两个滚动层各自持有 ref，再按断点取当前节点。
+const outerScrollRef = ref<HTMLDivElement | null>(null)
+const innerScrollRef = ref<HTMLDivElement | null>(null)
+const scrollRef: { readonly current: HTMLDivElement | null } = {
+  get current() {
+    return isMobile.value ? innerScrollRef.value : outerScrollRef.value
+  },
+}
+const contentRef = ref<HTMLDivElement | null>(null)
+const stickyRef = ref(true)
+const scrollTopRef = ref(0)
+const restoreScrollRef = ref<{ messageId: string; top: number } | null>(null)
+const messages = computed(() => getVisibleMessages(props.session))
+const chatStore = useChatStore()
+const { compacting, compactErrors } = storeToRefs(chatStore)
+const compactTask = computed(() => compacting.value[props.session.id])
+const compactError = computed(() => compactErrors.value[props.session.id])
+const compaction = computed(() => getActiveCompaction(props.session.compaction, messages.value))
+const busy = computed(() => props.streaming || Boolean(compactTask.value))
+const previousVersions = shallowRef(buildMessageVersions(props.session, new Map()))
+const versions = computed(() => buildMessageVersions(props.session, previousVersions.value))
+watch(
+  versions,
+  (next) => {
+    if (next !== previousVersions.value) {
+      previousVersions.value = next
+    }
+  },
+  { immediate: true, flush: 'sync' }
+)
+const lastMessageId = computed(() => messages.value.at(-1)?.id)
+const sessionId = computed(() => props.session.id)
+const lastIndex = computed(() => messages.value.length - 1)
+const uploadRetryId = computed(() => getUploadRetryId(messages.value, busy.value))
+const hasMessage = (messageId: string | undefined) =>
+  messageId !== undefined && messages.value.some((message) => message.id === messageId)
+const orphanTask = computed(() => {
+  const task = compactTask.value
+  return task && !hasMessage(task.upToId) ? task : undefined
+})
+const orphanError = computed(() => {
+  const error = compactError.value
+  return error && !hasMessage(error.upToId) ? error : undefined
+})
+
+const scrollToBottom = () => {
+  const el = scrollRef.current
+  if (el && stickyRef.value) {
+    el.scrollTop = el.scrollHeight
+    scrollTopRef.value = el.scrollTop
+  }
+}
+provideScrollToBottom(scrollToBottom)
+
+// 内容、键盘和输入框高度变化时，继续遵循当前跟随状态。
+let disconnectObserver: (() => void) | undefined
+const observeResize = () => {
+  disconnectObserver?.()
+  disconnectObserver = undefined
+  const content = contentRef.value
+  const scroll = scrollRef.current
+  if (!content || !scroll) {
+    return
+  }
+  const observer = new ResizeObserver(scrollToBottom)
+  observer.observe(content)
+  observer.observe(scroll)
+  disconnectObserver = () => observer.disconnect()
+}
+onMounted(observeResize)
+watch(isMobile, observeResize, { flush: 'post' })
+
+// 切换版本后将选择器留在原位置，避免回答长短变化导致操作区跳出视口。
+const restoreScroll = () => {
+  const anchor = restoreScrollRef.value
+  const scroll = scrollRef.current
+  if (anchor && scroll) {
+    const switcher = scroll.querySelector<HTMLElement>(
+      `[data-message-version="${CSS.escape(anchor.messageId)}"]`
+    )
+    if (switcher) {
+      scroll.scrollTop += switcher.getBoundingClientRect().top - anchor.top
+    }
+    restoreScrollRef.value = null
+    return
+  }
+  stickyRef.value = true
+  scrollToBottom()
+}
+onMounted(restoreScroll)
+watch([sessionId, lastMessageId], restoreScroll, { flush: 'post' })
+
+const selectVersion = (messageId: string, anchorTop: number) => {
+  if (busy.value) {
+    return
+  }
+  restoreScrollRef.value = { messageId, top: anchorTop }
+  stickyRef.value = false
+  closeSearchPanel()
+  selectMessageVersion(props.session.id, messageId)
+}
+
+// 跨移动端断点时切换滚动层，并保持输入框及当前阅读位置。
+let removeScrollListener: (() => void) | undefined
+const attachScrollListener = () => {
+  removeScrollListener?.()
+  removeScrollListener = undefined
+  const el = scrollRef.current
+  if (!el) {
+    return
+  }
+  if (stickyRef.value) {
+    scrollToBottom()
+  } else {
+    el.scrollTop = scrollTopRef.value
+  }
+  const onScroll = () => {
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < STICKY_THRESHOLD
+    // 仅在用户向上滚动时停止跟随底部，布局或内容增高时保持跟随状态。
+    if (nearBottom) {
+      stickyRef.value = true
+    } else if (el.scrollTop < scrollTopRef.value) {
+      stickyRef.value = false
+    }
+    scrollTopRef.value = el.scrollTop
+  }
+  el.addEventListener('scroll', onScroll, { passive: true })
+  removeScrollListener = () => el.removeEventListener('scroll', onScroll)
+}
+onMounted(attachScrollListener)
+watch(isMobile, attachScrollListener, { flush: 'post' })
+
+const closePanel = () => closeSearchPanel()
+onMounted(closePanel)
+watch([sessionId, lastMessageId], closePanel, { flush: 'post' })
+
+onBeforeUnmount(() => {
+  disconnectObserver?.()
+  removeScrollListener?.()
+})
+
+const stopPending = () => stopCompact(props.session.id)
+const retryCompact = () => {
+  void compactSession(props.session.id)
+}
+</script>
+
+<template>
+  <div ref="outerScrollRef" :class="styles.container">
+    <div ref="innerScrollRef" :class="styles.scroll">
+      <div ref="contentRef" :class="styles.column">
+        <template v-for="(message, index) in messages" :key="message.id">
+          <UserMessage
+            v-if="message.role === 'user'"
+            :session-id="session.id"
+            :message="message"
+            :retry-upload-id="uploadRetryId"
+            :is-first="index === 0"
+            :is-last="index === lastIndex || index === lastIndex - 1"
+            :busy="busy"
+            :versions="versions.get(message.id) ?? EMPTY_VERSIONS"
+            :on-select-version="selectVersion"
+          />
+          <AssistantMessage
+            v-else
+            :session-id="session.id"
+            :message="message"
+            :is-last="index === lastIndex"
+            :streaming="streaming && index === lastIndex"
+            :busy="busy"
+            :versions="versions.get(message.id) ?? EMPTY_VERSIONS"
+            :on-select-version="selectVersion"
+          />
+          <CompactionMessage
+            v-if="compactTask && compactTask.upToId === message.id"
+            status="pending"
+            :rounds="compactTask.rounds"
+            :on-stop="stopPending"
+          />
+          <CompactionMessage
+            v-else-if="compactError && compactError.upToId === message.id"
+            status="error"
+            :rounds="compactError.rounds"
+            :error="compactError"
+            :on-retry="retryCompact"
+          />
+          <CompactionMessage
+            v-else-if="compaction && compaction.upToId === message.id"
+            status="done"
+            :summary="compaction.summary"
+            :created-at="compaction.createdAt"
+            :rounds="compaction.rounds"
+            :before-tokens="compaction.beforeTokens"
+            :after-tokens="compaction.afterTokens"
+          />
+        </template>
+        <CompactionMessage
+          v-if="orphanTask"
+          status="pending"
+          :rounds="orphanTask.rounds"
+          :on-stop="stopPending"
+        />
+        <CompactionMessage
+          v-if="orphanError"
+          status="error"
+          :rounds="orphanError.rounds"
+          :error="orphanError"
+          :on-retry="retryCompact"
+        />
+      </div>
+    </div>
+    <slot name="footer" />
+  </div>
+</template>

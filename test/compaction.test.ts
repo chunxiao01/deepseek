@@ -9,7 +9,7 @@ import {
   type CompactRound,
 } from '../src/services/chat/compact.js'
 import { DEFAULT_SYSTEM_PROMPT, buildSystemPrompt } from '../src/services/chat/prompt.js'
-import { compactRetainTokens } from '../src/services/settings.js'
+import { compactRetainTokens } from '../src/stores/settings.js'
 import type { AssistantMessage, UserMessage } from '../src/services/chat/types.js'
 
 const user = (id: string, content: string): UserMessage => ({

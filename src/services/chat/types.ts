@@ -1,5 +1,5 @@
-import type { TranslationMessage } from '../../i18n/index.js'
-import type { ApiErrorKind } from '../api/client.js'
+import type { TranslationMessage } from '@/i18n'
+import type { ApiErrorKind } from '@/services/api/client'
 import type {
   ChatModel,
   MessageUsage,
@@ -7,7 +7,7 @@ import type {
   StopDetails,
   StopReason,
   TextCitation,
-} from '../api/types.js'
+} from '@/services/api/types'
 
 /**
  * 消息附件。id 是本地标识（IndexedDB files 表的主键，原件按它存储，所有引用同一 id 的消息共用一份），
@@ -105,6 +105,24 @@ export type AssistantMessage = MessageBranch & {
   }
 }
 
+/** 手动压缩失败，等待用户重试；自动压缩的失败显示在回复气泡里。 */
+export type CompactError = {
+  message: string
+  localMessage?: TranslationMessage
+  retryable: boolean
+  upToId: string
+  rounds: number
+}
+
+/** 正在压缩上下文的会话任务（含 AbortController，属于非响应式编排状态）。 */
+export type CompactTask = {
+  controller: AbortController
+  /** 压缩边界；用于在消息流中显示进度气泡。 */
+  upToId: string
+  /** 本次摘要覆盖的轮次数。 */
+  rounds: number
+}
+
 /** 仅改变后续请求的上下文，不删除本地消息；绑定当前分支上的压缩边界。 */
 export type SessionCompaction = {
   summary: string
@@ -121,7 +139,7 @@ export type SessionCompaction = {
 
 export type Message = UserMessage | AssistantMessage
 
-import type { Partner } from '../partners.js'
+import type { Partner } from '@/stores/partners'
 
 export type Session = {
   id: string

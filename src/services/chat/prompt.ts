@@ -1,4 +1,4 @@
-import type { CreateMessageRequest } from '../api/types.js'
+import type { CreateMessageRequest } from '@/services/api/types'
 
 /** 未选择搭档时使用的默认系统提示词 */
 export const DEFAULT_SYSTEM_PROMPT = '你是由深度求索公司创建的Deepseek人工智能助手。'

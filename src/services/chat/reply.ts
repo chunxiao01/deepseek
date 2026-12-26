@@ -5,7 +5,7 @@ import type {
   MessageStreamEvent,
   OutputBlockStart,
   TextBlockParam,
-} from '../api/types.js'
+} from '@/services/api/types'
 import type {
   AssistantMessage,
   FileAttachment,

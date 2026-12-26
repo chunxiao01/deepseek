@@ -1,24 +1,15 @@
-import { create } from '../../lib/zustand-vue.js'
+import { resolvePinia } from '@/stores/pinia'
+import { useReadAloudStore, type ReadAloudStatus } from '@/stores/readAloud'
+import { useSettingsStore } from '@/stores/settings'
 import type { TranslationMessage } from '../../i18n/index.js'
 import { ApiError } from '../api/client.js'
 import { classifyApiError } from '../api/errors.js'
 import { synthesize, TTS_SAMPLE_RATE } from '../api/speech.js'
-import { useSettings } from '../settings.js'
 
-/**
- * 朗读：同一时间只读一条回复。
- * 请求 TTS 的裸 PCM 流，边收边用 AudioContext 按顺序排程播放，首帧到达即出声。
- * 状态：loading（已请求、未出声）→ playing → 结束回到 idle。
- */
-export type ReadAloudStatus = 'idle' | 'loading' | 'playing'
+/** 请求 TTS 的裸 PCM 流，边收边用 AudioContext 按顺序排程播放，首帧到达即出声。 */
+export type { ReadAloudStatus }
 
-type ReadAloudState = {
-  /** 正在朗读的回复 id */
-  messageId: string | null
-  status: ReadAloudStatus
-}
-
-export const useReadAloud = create<ReadAloudState>(() => ({ messageId: null, status: 'idle' }))
+const readAloudStore = () => useReadAloudStore(resolvePinia())
 
 /** 首帧前多缓冲一点，减少网络抖动造成的断续 */
 const START_DELAY = 0.1
@@ -31,7 +22,7 @@ const finish = (controller: AbortController) => {
   }
   void current.context.close()
   current = null
-  useReadAloud.setState({ messageId: null, status: 'idle' })
+  readAloudStore().reset()
 }
 
 /** 停止当前朗读（发送、停止生成、切换会话等场景调用） */
@@ -82,7 +73,7 @@ export const toggleReadAloud = (
   text: string,
   onError: (error: unknown) => void
 ) => {
-  const reading = useReadAloud.getState().messageId
+  const reading = readAloudStore().messageId
   stopReadAloud()
   if (reading === messageId) {
     return
@@ -90,9 +81,10 @@ export const toggleReadAloud = (
   const controller = new AbortController()
   const context = new AudioContext({ sampleRate: TTS_SAMPLE_RATE })
   current = { controller, context }
-  useReadAloud.setState({ messageId, status: 'loading' })
+  readAloudStore().start(messageId)
   // 音色在开始朗读时读取，设置中切换后下一次朗读生效
-  const { apiKey, ttsVoice } = useSettings.getState()
+  const settings = useSettingsStore(resolvePinia())
+  const { apiKey, ttsVoice } = settings
 
   void (async () => {
     let nextTime = 0
@@ -125,8 +117,8 @@ export const toggleReadAloud = (
         source.start(nextTime)
         nextTime += buffer.duration
         lastSource = source
-        if (useReadAloud.getState().status === 'loading') {
-          useReadAloud.setState({ status: 'playing' })
+        if (readAloudStore().status === 'loading') {
+          readAloudStore().markPlaying()
         }
       }
       if (lastSource) {

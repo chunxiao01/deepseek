@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate'
-import { directorySource, zipSource, type ImportSource } from '../src/services/chat/history/source.js'
+import { directorySource, zipSource, type ImportSource } from '../src/services/history/source.js'
 
 const ISO = '2026-01-02T03:04:05.000Z'
 
