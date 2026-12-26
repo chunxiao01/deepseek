@@ -1,1 +1,0 @@
-export{h as createArchitectureServices}from"./mermaid-parser.core-ikO_3Cpv.js";
