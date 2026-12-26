@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { TtsVoice } from '../services/api/speech.js'
-import { normalizeLocation, type UserLocation } from '../services/location.js'
+import { normalizeLocation, type UserLocation } from '@/services/location'
 
 export type Locale = 'zh-CN' | 'en-US'
 

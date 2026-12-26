@@ -166,3 +166,6 @@ export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
   createdAt: session.createdAt,
   updatedAt: session.updatedAt,
 })
+
+/** 一次回复请求的消息快照；prefix 仅用于续写已有回答。 */
+export type ChatRequest = { history: Message[]; question: UserMessage; prefix?: AssistantMessage }

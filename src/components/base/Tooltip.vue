@@ -1,7 +1,3 @@
-<script lang="ts">
-export type TooltipPlacement = 'top' | 'bottom'
-</script>
-
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch, type CSSProperties } from 'vue'
 import { useIsMobile } from '@/composables/useViewport'
@@ -10,6 +6,7 @@ import {
   useAnchoredPosition,
   useDelayedOpen,
 } from '@/composables/useAnchoredPosition'
+import type { TooltipPlacement } from '@/types/ui'
 import styles from './Tooltip.module.css'
 
 defineOptions({ inheritAttrs: false })

@@ -6,7 +6,7 @@ import Modal from '@/components/base/Modal.vue'
 import { useTranslate } from '@/i18n'
 import { formatDate } from '@/utils/format'
 import type { ArchiveSessionPreview } from '@/services/chat'
-import type { HistoryImport } from './ImportHistory.vue'
+import type { HistoryImport } from '@/composables/useHistoryImport'
 import styles from './Settings.module.css'
 
 /** 归档体积展示：不足 1 MB 时按 KB 取整，避免出现 0 KB。 */

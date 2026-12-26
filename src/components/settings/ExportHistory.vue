@@ -6,7 +6,8 @@ import { IconDownloadOutline16 } from '@/components/base/icons'
 import { exportHistory } from '@/services/chat'
 import { useChatStore } from '@/stores/chat'
 import { useTranslate } from '@/i18n'
-import SettingCell, { errorStatus, type Status } from './SettingCell.vue'
+import { errorStatus, type Status } from '@/utils/settingStatus'
+import SettingCell from './SettingCell.vue'
 import styles from './Settings.module.css'
 
 /** 将全部会话及图片导出为 ZIP 文件并下载 */

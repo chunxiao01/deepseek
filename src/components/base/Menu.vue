@@ -1,16 +1,3 @@
-<script lang="ts">
-import type { Component } from 'vue'
-
-export type MenuOption = {
-  key: string
-  label: string
-  /** 图标组件对象（icons 导出的 .vue 组件），例如 `icon: IconEditOutline16` */
-  icon: Component
-  danger?: boolean
-  onSelect: () => void
-}
-</script>
-
 <script setup lang="ts">
 import clsx from 'clsx'
 import { ref } from 'vue'
@@ -19,6 +6,7 @@ import {
   useAnchoredPosition,
   useDismiss,
 } from '@/composables/useAnchoredPosition'
+import type { MenuOption } from '@/types/ui'
 import styles from './Menu.module.css'
 
 defineOptions({ inheritAttrs: false })

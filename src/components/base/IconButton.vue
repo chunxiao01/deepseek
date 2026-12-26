@@ -2,7 +2,7 @@
 import clsx from 'clsx'
 import { useAttrs, type Component } from 'vue'
 import Tooltip from '@/components/base/Tooltip.vue'
-import type { TooltipPlacement } from '@/components/base/Tooltip.vue'
+import type { TooltipPlacement } from '@/types/ui'
 import styles from './IconButton.module.css'
 
 defineOptions({ inheritAttrs: false })

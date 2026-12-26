@@ -1,8 +1,3 @@
-<script lang="ts">
-export type { MessageVersions } from '@/services/chat'
-export type SelectMessageVersion = (messageId: string, anchorTop: number) => void
-</script>
-
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useTranslate } from '@/i18n'

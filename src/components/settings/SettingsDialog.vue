@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import SettingsContent from './SettingsContent.vue'
-import { useHistoryImport } from './ImportHistory.vue'
+import { useHistoryImport } from '@/composables/useHistoryImport'
 import { useSettingsDialogStore } from '@/stores/settingsDialog'
 
 /**

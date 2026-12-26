@@ -1,7 +1,3 @@
-<script lang="ts">
-export type SelectOption<T extends string> = { value: T; label: string; lang?: string }
-</script>
-
 <script setup lang="ts" generic="T extends string">
 import clsx from 'clsx'
 import { computed, ref, useAttrs } from 'vue'
@@ -11,6 +7,7 @@ import {
   useDismiss,
 } from '@/composables/useAnchoredPosition'
 import { IconCheckOutline16, IconChevronDownOutline14 } from '@/components/base/icons'
+import type { SelectOption } from '@/types/ui'
 import styles from './Select.module.css'
 
 defineOptions({ inheritAttrs: false })

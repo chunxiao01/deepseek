@@ -1,31 +1,6 @@
-<script lang="ts">
-import { computed as vueComputed, ref as vueRef } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useApiKeyForm } from '@/composables/useApiKeyForm'
-import { useSettingsStore } from '@/stores/settings'
-
-/** API Key 的编辑状态：输入框与移动端底部的「确定」按钮共用 */
-export const useApiKeyEditor = () => {
-  const { apiKey } = storeToRefs(useSettingsStore())
-  const editing = vueRef(false)
-  const form = useApiKeyForm(() => {
-    editing.value = false
-  })
-  const showInput = vueComputed(() => !apiKey.value || editing.value)
-  const setEditing = (value: boolean) => {
-    editing.value = value
-  }
-  return { apiKey, editing, setEditing, form, showInput }
-}
-
-export type ApiKeyEditor = ReturnType<typeof useApiKeyEditor>
-
-/** 移动端整行「确定」按钮单独成 SFC，这里保留原模块的具名导出。 */
-export { default as ApiKeyConfirm } from './ApiKeyConfirm.vue'
-</script>
-
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { ApiKeyEditor } from '@/composables/useApiKeyEditor'
 import { useIsMobile } from '@/composables/useViewport'
 import { useTranslate } from '@/i18n'
 import IconButton from '@/components/base/IconButton.vue'
