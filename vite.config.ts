@@ -61,16 +61,22 @@ export default defineConfig(({ mode }) => {
       __API_ORIGIN__: JSON.stringify(apiOrigin),
     },
     base: singleFile || appBuild ? './' : env.VITE_BASE_PATH || './',
-    build: singleFile
-      ? {
-          outDir: 'dist-singlefile',
-        }
-      : appBuild
+    build: {
+      // Android WebView（Chromium < 104）不支持 `(width >= 768px)` 这类媒体查询范围语法，
+      // 显式指定较旧的 CSS 目标，让 Lightning CSS 输出传统的 min-width/max-width 写法。
+      cssTarget: ['chrome87', 'edge87', 'firefox78', 'safari14', 'ios14'],
+      ...(singleFile
         ? {
-            outDir: 'dist-app',
+            outDir: 'dist-singlefile',
           }
-        : undefined,
+        : appBuild
+          ? {
+              outDir: 'dist-app',
+            }
+          : {}),
+    },
     server: {
+      host: true,
       port: 8090,
     },
   }
