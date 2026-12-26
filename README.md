@@ -35,6 +35,7 @@
 pnpm install
 pnpm dev              # http://localhost:8090
 pnpm build            # 类型检查并生成默认静态站点 dist/
+pnpm build:app        # 生成固定 base './'、保留 PWA 的多文件版本 dist-app/
 pnpm preview          # 本地预览默认构建
 pnpm build:singlefile # 生成可直接 file:// 打开的单文件版本 dist-singlefile/
 ```
@@ -48,15 +49,10 @@ pnpm build:singlefile # 生成可直接 file:// 打开的单文件版本 dist-si
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `VITE_API_ORIGIN` | `https://api.deepseek.com` | DeepSeek API 服务地址（协议、域名与可选端口）；构建时写入前端 |
-| `VITE_BASE_PATH` | `./` | 默认静态构建的公共路径前缀，例如 `/deepseek/`；单文件构建固定使用相对路径 `./` |
+| `VITE_BASE_PATH` | `./` | 默认 `pnpm build` 的公共路径前缀，例如 `/deepseek/`；`build:app` 与单文件构建固定使用相对路径 `./` |
 
 API 地址与路径前缀会进入浏览器包，不要在其中放置密钥。API Key 只由用户在设置页填写。
 
-## 架构约定
-
-- 状态变更统一在组件/composable 中显式取得 `useXxxStore()` 后调用 action，并使用 `storeToRefs` 读取响应式状态；不要新增模块级 setter 包装。
-- 仅非响应式、一次性的服务层快照可标注 `arch:allow-store-snapshot`。标注必须附带原因，且评审时需说明为什么不能改用 `storeToRefs`；架构测试会拒绝无原因标注以及所有其他直接解构/属性别名。
-- `src/services/chat/actions.ts` 只是稳定的公共出口，聊天编排按会话、消息、压缩、流式与运行态拆分；不要再次堆回单文件。
 
 ## 常用脚本
 
@@ -64,6 +60,7 @@ API 地址与路径前缀会进入浏览器包，不要在其中放置密钥。A
 | --- | --- |
 | `pnpm dev` | 启动 Vite 开发服务器（端口 8090） |
 | `pnpm build` | `vue-tsc --build` 后执行 `vite build`，生成 `dist/`（含 PWA） |
+| `pnpm build:app` | `vite build --mode app`，生成 `dist-app/`：多文件、`base: './'`、保留 PWA |
 | `pnpm build:singlefile` | `vite build --mode singlefile`，生成 `dist-singlefile/index.html`（无 PWA） |
 | `pnpm preview` | 预览 `dist/` |
 | `pnpm type-check` | 只运行 Vue/TS 类型检查 |
@@ -79,6 +76,17 @@ API 地址与路径前缀会进入浏览器包，不要在其中放置密钥。A
 - `pnpm build` 输出到 `dist/`，包含 ES Module、按需加载的 Mermaid/KaTeX/Prism 模块以及 PWA Service Worker。
 - 请通过 HTTP(S) 静态服务器访问。默认构建的 `dist/index.html` **不支持** `file://` 直接打开（ES Module 与 Service Worker 在 `file://` 下受浏览器限制）。
 - PWA 的 Service Worker 需要 HTTPS 或 localhost；`autoUpdate` 会预缓存带哈希的静态资源，但不会缓存 API 响应。
+
+### App 多文件构建：固定相对 base
+
+```sh
+pnpm build:app
+# 输出目录：dist-app/
+```
+
+- 与默认构建一样是普通多文件产物（非单文件），保留 PWA Service Worker 与 manifest。
+- 该 mode 固定使用 `base: './'`，不读取 `VITE_BASE_PATH`；可放在任意相对目录，也可由 WebView/桌面壳加载。
+- 通过 HTTP(S) 或应用内本地协议加载；不是 `file://` 单文件方案，若需直接双击打开仍应使用 `pnpm build:singlefile`。
 
 ### 单文件构建：本地直接打开
 

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vue-tsc --build && vite build",
     "build:singlefile": "vue-tsc --build && vite build --mode singlefile",
+    "build:app": "vue-tsc --build && vite build --mode app",
     "preview": "vite preview",
     "test": "vitest run --pool=threads",
     "test:unit": "vitest",

@@ -11,6 +11,8 @@ export default defineConfig(({ mode }) => {
   const apiOrigin = (env.VITE_API_ORIGIN || 'https://api.deepseek.com').replace(/\/+$/, '')
   // 单文件构建用于 file:// 场景：JS/CSS（含懒加载模块）全部内联，且不注册 Service Worker。
   const singleFile = mode === 'singlefile'
+  // 应用多文件构建：不启用 viteSingleFile 和 PWA，使用固定相对 base，输出到独立目录。
+  const appBuild = mode === 'app'
   const pwa = VitePWA({
     registerType: 'autoUpdate',
     manifest: {
@@ -42,21 +44,32 @@ export default defineConfig(({ mode }) => {
   })
 
   return {
-    plugins: [vue(), ...(singleFile ? [viteSingleFile({ removeViteModuleLoader: true })] : [pwa])],
+    plugins: [
+      vue(),
+      ...(singleFile ? [viteSingleFile({ removeViteModuleLoader: true })] : appBuild ? [] : [pwa]),
+    ],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
+        // langium@3.3.1 深路径引用了 vscode-jsonrpc 的内部模块，但 pnpm 提升到的是 v10，
+        // v10 的 exports 不允许这些路径；改指向 v10 的公共入口（两者导出兼容）。
+        'vscode-jsonrpc/lib/common/events.js': 'vscode-jsonrpc',
+        'vscode-jsonrpc/lib/common/cancellation.js': 'vscode-jsonrpc',
       },
     },
     define: {
       __API_ORIGIN__: JSON.stringify(apiOrigin),
     },
-    base: singleFile ? './' : env.VITE_BASE_PATH || './',
+    base: singleFile || appBuild ? './' : env.VITE_BASE_PATH || './',
     build: singleFile
       ? {
           outDir: 'dist-singlefile',
         }
-      : undefined,
+      : appBuild
+        ? {
+            outDir: 'dist-app',
+          }
+        : undefined,
     server: {
       port: 8090,
     },
