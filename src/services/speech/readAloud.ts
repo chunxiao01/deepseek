@@ -84,6 +84,7 @@ export const toggleReadAloud = (
   readAloudStore().start(messageId)
   // 音色在开始朗读时读取，设置中切换后下一次朗读生效
   const settings = useSettingsStore(resolvePinia())
+  // arch:allow-store-snapshot — 本轮朗读固定开始时读取的 Key 与音色。
   const { apiKey, ttsVoice } = settings
 
   void (async () => {

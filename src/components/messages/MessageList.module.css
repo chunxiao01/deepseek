@@ -35,3 +35,16 @@
   margin: 0 auto;
   padding-bottom: 24px;
 }
+
+.virtualColumn {
+  position: relative;
+  /* The absolute rows have no intrinsic height; keep the explicit virtual height in the flex column. */
+  flex-shrink: 0;
+}
+
+.virtualRow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}

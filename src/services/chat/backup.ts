@@ -28,6 +28,7 @@ const backupFileName = (date: Date) => `deepseek_data-${formatDate(date)}.zip`
 export const exportHistory = (): Promise<{ name: string; blob: Blob }> =>
   enqueueBackup(async () => {
     // 列表和已加载内容保留导出开始时的快照；未打开的会话逐条读取，不填满详情缓存。
+    // arch:allow-store-snapshot — 导出期间固定开始时的列表与缓存快照，不用于响应式视图。
     const { sessions, sessionCache } = useChatStore(resolvePinia())
     async function* readSessions(): AsyncGenerator<Session> {
       for (const summary of sessions) {

@@ -4,6 +4,8 @@
 
 基于：[chat-plus](https://github.com/Artificialheaven/chat-plus/) 迁移为 Vue 3 项目
 
+> **定位与安全提示**：这是用于学习、迁移参考与本地体验的纯前端演示架构，不承诺生产级安全。它没有应用后端、租户隔离、审计或访问控制；API Key 存在浏览器 `localStorage`，请求由浏览器直连 API 服务。请勿把公开部署等同于安全服务，多用户或共享 Key 场景应改用同源后端/BFF 并补充访问控制。
+
 ## 功能
 
 - 多会话、自动标题、重命名与删除；编辑提问、重新生成与切换消息分支。
@@ -15,14 +17,15 @@
 - 简体中文 / 英文、浅色 / 深色主题、移动端布局、位置设置、历史 ZIP 导入导出。
 - PWA 安装与静态资源预缓存（默认构建；需要 HTTPS 或 localhost）。
 - 单文件离线构建（`pnpm build:singlefile`）：JS、CSS、KaTeX、Mermaid 等模块全部内联进一个 `index.html`，可直接从 `file://` 打开。
+- 长对话消息列表采用窗口化渲染：消息数达到 40 条后仅挂载可视区域及少量 overscan 行；短对话保留原始 DOM 结构，流式消息数组的不可变替换语义不变。
 
 ## 技术栈
 
 - Vue 3
 - TypeScript、Vite 8
-- Pinia setup stores（状态）与原生 composables（复用视图逻辑）
+- `@tanstack/vue-virtual`（长对话消息窗口化渲染）
 - Vitest（业务、状态与架构约束测试）、ESLint、Oxlint
-- Markdown 使用 mdast/micromark、Prism、KaTeX、Mermaid；不依赖 React 或 Zustand
+- Markdown 使用 mdast/micromark、Prism、KaTeX、Mermaid；
 
 ## 快速开始
 
@@ -48,6 +51,12 @@ pnpm build:singlefile # 生成可直接 file:// 打开的单文件版本 dist-si
 | `VITE_BASE_PATH` | `./` | 默认静态构建的公共路径前缀，例如 `/deepseek/`；单文件构建固定使用相对路径 `./` |
 
 API 地址与路径前缀会进入浏览器包，不要在其中放置密钥。API Key 只由用户在设置页填写。
+
+## 架构约定
+
+- 状态变更统一在组件/composable 中显式取得 `useXxxStore()` 后调用 action，并使用 `storeToRefs` 读取响应式状态；不要新增模块级 setter 包装。
+- 仅非响应式、一次性的服务层快照可标注 `arch:allow-store-snapshot`。标注必须附带原因，且评审时需说明为什么不能改用 `storeToRefs`；架构测试会拒绝无原因标注以及所有其他直接解构/属性别名。
+- `src/services/chat/actions.ts` 只是稳定的公共出口，聊天编排按会话、消息、压缩、流式与运行态拆分；不要再次堆回单文件。
 
 ## 常用脚本
 

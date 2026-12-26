@@ -1,6 +1,6 @@
 {
   "name": "deepseek",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -22,6 +22,7 @@
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
+    "@tanstack/vue-virtual": "3.14.4",
     "clsx": "2.1.1",
     "fflate": "^0.8.3",
     "idb": "^8.0.3",

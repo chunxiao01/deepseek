@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type ComponentPublicInstance } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useIsMobile } from '@/composables/useViewport'
 import { buildMessageVersions, getVisibleMessages, type MessageVersions } from '@/services/chat'
 import { getActiveCompaction } from '@/services/chat'
@@ -9,9 +10,8 @@ import { useChatStore } from '@/stores/chat'
 import type { Message, Session } from '@/services/chat'
 import { useSearchPanelStore } from '@/stores/searchPanel'
 import { provideScrollToBottom } from '@/composables/useScrollToBottom'
-import AssistantMessage from './AssistantMessage.vue'
 import CompactionMessage from './CompactionMessage.vue'
-import UserMessage from './UserMessage.vue'
+import MessageRow from './MessageRow.vue'
 import styles from './MessageList.module.css'
 
 /**
@@ -32,6 +32,8 @@ const getUploadRetryId = (messages: Message[], streaming: boolean) => {
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */
 const STICKY_THRESHOLD = 40
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
+/** 短对话保留原 DOM；消息数达到阈值后才启用窗口化渲染。 */
+const VIRTUALIZE_THRESHOLD = 40
 
 const props = defineProps<{
   session: Session
@@ -84,6 +86,38 @@ const orphanError = computed(() => {
   const error = compactError.value
   return error && !hasMessage(error.upToId) ? error : undefined
 })
+const shouldVirtualize = computed(
+  () =>
+    messages.value.length >= VIRTUALIZE_THRESHOLD &&
+    orphanTask.value === undefined &&
+    orphanError.value === undefined,
+)
+const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>(
+  computed(() => ({
+    count: shouldVirtualize.value ? messages.value.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 160,
+    overscan: 4,
+    enabled: shouldVirtualize.value,
+    // 消息在底部增长/追加时保持贴底；长列表采用 end 锚点避免测量变化造成跳动。
+    anchorTo: 'end',
+    followOnAppend: true,
+    scrollEndThreshold: STICKY_THRESHOLD,
+    getItemKey: (index) => messages.value[index]?.id ?? index,
+  })),
+)
+const virtualRows = computed(() =>
+  virtualizer.value.getVirtualItems().flatMap((item) => {
+    const message = messages.value[item.index]
+    return message ? [{ key: String(item.key), index: item.index, start: item.start, message }] : []
+  }),
+)
+const virtualTotalSize = computed(() => virtualizer.value.getTotalSize())
+const measureVirtualRow = (element: Element | ComponentPublicInstance | null) => {
+  if (element instanceof Element) {
+    virtualizer.value.measureElement(element as HTMLDivElement)
+  }
+}
 
 const scrollToBottom = () => {
   const el = scrollRef.current
@@ -93,6 +127,15 @@ const scrollToBottom = () => {
   }
 }
 provideScrollToBottom(scrollToBottom)
+watch(
+  shouldVirtualize,
+  () => {
+    if (stickyRef.value) {
+      scrollToBottom()
+    }
+  },
+  { flush: 'post' },
+)
 
 // 内容、键盘和输入框高度变化时，继续遵循当前跟随状态。
 let disconnectObserver: (() => void) | undefined
@@ -190,65 +233,72 @@ const retryCompact = () => {
 <template>
   <div ref="outerScrollRef" :class="styles.container">
     <div ref="innerScrollRef" :class="styles.scroll">
-      <div ref="contentRef" :class="styles.column">
-        <template v-for="(message, index) in messages" :key="message.id">
-          <UserMessage
-            v-if="message.role === 'user'"
+      <div
+        ref="contentRef"
+        :class="shouldVirtualize ? [styles.column, styles.virtualColumn] : styles.column"
+        :style="shouldVirtualize ? { height: `${virtualTotalSize}px` } : undefined"
+      >
+        <template v-if="shouldVirtualize">
+          <div
+            v-for="row in virtualRows"
+            :key="row.key"
+            :data-index="row.index"
+            :data-message-row="row.message.id"
+            :ref="measureVirtualRow"
+            :class="styles.virtualRow"
+            :style="{ transform: `translateY(${row.start}px)` }"
+          >
+            <MessageRow
+              :session-id="session.id"
+              :message="row.message"
+              :index="row.index"
+              :last-index="lastIndex"
+              :busy="busy"
+              :streaming="streaming"
+              :upload-retry-id="uploadRetryId"
+              :versions="versions.get(row.message.id) ?? EMPTY_VERSIONS"
+              :on-select-version="selectVersion"
+              :compact-task="compactTask"
+              :compact-error="compactError"
+              :compaction="compaction"
+              :on-stop-compact="stopPending"
+              :on-retry-compact="retryCompact"
+            />
+          </div>
+        </template>
+        <template v-else>
+          <MessageRow
+            v-for="(message, index) in messages"
+            :key="message.id"
             :session-id="session.id"
             :message="message"
-            :retry-upload-id="uploadRetryId"
-            :is-first="index === 0"
-            :is-last="index === lastIndex || index === lastIndex - 1"
+            :index="index"
+            :last-index="lastIndex"
             :busy="busy"
+            :streaming="streaming"
+            :upload-retry-id="uploadRetryId"
             :versions="versions.get(message.id) ?? EMPTY_VERSIONS"
             :on-select-version="selectVersion"
-          />
-          <AssistantMessage
-            v-else
-            :session-id="session.id"
-            :message="message"
-            :is-last="index === lastIndex"
-            :streaming="streaming && index === lastIndex"
-            :busy="busy"
-            :versions="versions.get(message.id) ?? EMPTY_VERSIONS"
-            :on-select-version="selectVersion"
+            :compact-task="compactTask"
+            :compact-error="compactError"
+            :compaction="compaction"
+            :on-stop-compact="stopPending"
+            :on-retry-compact="retryCompact"
           />
           <CompactionMessage
-            v-if="compactTask && compactTask.upToId === message.id"
+            v-if="orphanTask"
             status="pending"
-            :rounds="compactTask.rounds"
+            :rounds="orphanTask.rounds"
             :on-stop="stopPending"
           />
           <CompactionMessage
-            v-else-if="compactError && compactError.upToId === message.id"
+            v-if="orphanError"
             status="error"
-            :rounds="compactError.rounds"
-            :error="compactError"
+            :rounds="orphanError.rounds"
+            :error="orphanError"
             :on-retry="retryCompact"
           />
-          <CompactionMessage
-            v-else-if="compaction && compaction.upToId === message.id"
-            status="done"
-            :summary="compaction.summary"
-            :created-at="compaction.createdAt"
-            :rounds="compaction.rounds"
-            :before-tokens="compaction.beforeTokens"
-            :after-tokens="compaction.afterTokens"
-          />
         </template>
-        <CompactionMessage
-          v-if="orphanTask"
-          status="pending"
-          :rounds="orphanTask.rounds"
-          :on-stop="stopPending"
-        />
-        <CompactionMessage
-          v-if="orphanError"
-          status="error"
-          :rounds="orphanError.rounds"
-          :error="orphanError"
-          :on-retry="retryCompact"
-        />
       </div>
     </div>
     <slot name="footer" />
