@@ -3,34 +3,29 @@ import clsx from 'clsx'
 import { storeToRefs } from 'pinia'
 import { useTranslate } from '@/i18n'
 import Button from '@/components/base/Button.vue'
-import {
-  addPartner,
-  removePartner,
-  setActivePartner,
-  updatePartner,
-  usePartnersStore,
-} from '@/stores/partners'
+import { usePartnersStore } from '@/stores/partners'
 import { DEFAULT_SYSTEM_PROMPT } from '@/services/chat'
 import styles from './Settings.module.css'
 
 /** 搭档设置：可选多个角色，每个角色带名称、系统提示词、历史后指令与开场白。 */
 const t = useTranslate()
-const { partners, activeId } = storeToRefs(usePartnersStore())
+const partnersStore = usePartnersStore()
+const { partners, activeId } = storeToRefs(partnersStore)
 
 const onNameInput = (id: string, event: Event) => {
-  updatePartner(id, { name: (event.target as HTMLInputElement).value })
+  partnersStore.updatePartner(id, { name: (event.target as HTMLInputElement).value })
 }
 
 const onSystemPromptInput = (id: string, event: Event) => {
-  updatePartner(id, { systemPrompt: (event.target as HTMLTextAreaElement).value })
+  partnersStore.updatePartner(id, { systemPrompt: (event.target as HTMLTextAreaElement).value })
 }
 
 const onPhiInput = (id: string, event: Event) => {
-  updatePartner(id, { phi: (event.target as HTMLTextAreaElement).value })
+  partnersStore.updatePartner(id, { phi: (event.target as HTMLTextAreaElement).value })
 }
 
 const onGreetingInput = (id: string, event: Event) => {
-  updatePartner(id, { greeting: (event.target as HTMLTextAreaElement).value })
+  partnersStore.updatePartner(id, { greeting: (event.target as HTMLTextAreaElement).value })
 }
 </script>
 
@@ -45,7 +40,7 @@ const onGreetingInput = (id: string, event: Event) => {
     <Button
       :variant="activeId === null ? 'primary' : 'outlined'"
       size="m"
-      @click="setActivePartner(null)"
+      @click="partnersStore.setActivePartner(null)"
     >
       {{ activeId === null ? t('partnerActive') : t('partnerNone') }}
     </Button>
@@ -63,11 +58,11 @@ const onGreetingInput = (id: string, event: Event) => {
       <Button
         :variant="activeId === partner.id ? 'primary' : 'outlined'"
         size="m"
-        @click="setActivePartner(partner.id)"
+        @click="partnersStore.setActivePartner(partner.id)"
       >
         {{ activeId === partner.id ? t('partnerActive') : t('partnerUse') }}
       </Button>
-      <Button variant="dangerOutlined" size="m" @click="removePartner(partner.id)">
+      <Button variant="dangerOutlined" size="m" @click="partnersStore.removePartner(partner.id)">
         {{ t('delete') }}
       </Button>
     </div>
@@ -103,6 +98,6 @@ const onGreetingInput = (id: string, event: Event) => {
     </label>
   </div>
   <div :class="styles.contextActions">
-    <Button variant="outlined" size="m" @click="addPartner()">{{ t('partnerAdd') }}</Button>
+    <Button variant="outlined" size="m" @click="partnersStore.addPartner()">{{ t('partnerAdd') }}</Button>
   </div>
 </template>

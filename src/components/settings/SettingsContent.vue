@@ -12,11 +12,7 @@ import {
 import { useIsMobile } from '@/composables/useViewport'
 import { useTranslate, type TranslationKey } from '@/i18n'
 import { useChatStore } from '@/stores/chat'
-import {
-  closeSettings,
-  useSettingsDialogStore,
-  type SettingsSection,
-} from '@/stores/settingsDialog'
+import { useSettingsDialogStore, type SettingsSection } from '@/stores/settingsDialog'
 import ApiKeyConfirm from './ApiKeyConfirm.vue'
 import ApiKeyField, { useApiKeyEditor } from './ApiKeyField.vue'
 import ChatSettings from './ChatSettings.vue'
@@ -73,7 +69,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: Component
 const handleClose = () => {
   if (!deleteBusy.value) {
     historyImport.dismiss()
-    closeSettings()
+    dialogStore.closeSettings()
   }
 }
 </script>

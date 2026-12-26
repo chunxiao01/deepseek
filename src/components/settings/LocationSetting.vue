@@ -3,13 +3,14 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTranslate } from '@/i18n'
 import Select from '@/components/base/Select.vue'
-import { isChineseBrowser, setLocation, useSettingsStore } from '@/stores/settings'
+import { isChineseBrowser, useSettingsStore } from '@/stores/settings'
 import { getRegionName, provinces, regionCodes } from '@/services/location'
 import SettingCell from './SettingCell.vue'
 import styles from './Settings.module.css'
 
 const t = useTranslate()
-const { locale, location } = storeToRefs(useSettingsStore())
+const settingsStore = useSettingsStore()
+const { locale, location } = storeToRefs(settingsStore)
 
 const province = computed(() => {
   const current = location.value
@@ -34,18 +35,18 @@ const regionOptions = computed(() =>
 
 const onProvinceChange = (value: string) => {
   if (value !== province.value?.code) {
-    setLocation({ region: 'CN', province: value })
+    settingsStore.setLocation({ region: 'CN', province: value })
   }
 }
 
 const onCityChange = (value: string) => {
   if (province.value) {
-    setLocation({ region: 'CN', province: province.value.code, city: value })
+    settingsStore.setLocation({ region: 'CN', province: province.value.code, city: value })
   }
 }
 
 const onRegionChange = (value: string) => {
-  setLocation({ region: value })
+  settingsStore.setLocation({ region: value })
 }
 </script>
 

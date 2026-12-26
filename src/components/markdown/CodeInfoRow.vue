@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useTranslate } from '@/i18n'
 import { IconCheckOutline16, IconCopyOutline16 } from '@/components/base/icons'
-import { showToast } from '@/stores/toast'
+import { useToastStore } from '@/stores/toast'
 import { copyText } from '@/utils/clipboard'
 import styles from './CodeBlock.module.css'
 
@@ -14,11 +14,12 @@ const props = defineProps<{
 }>()
 
 const t = useTranslate()
+const toastStore = useToastStore()
 const copied = ref(false)
 
 const copy = async () => {
   if (!(await copyText(props.code))) {
-    showToast({ key: 'copyFailed' })
+    toastStore.show({ key: 'copyFailed' })
     return
   }
   copied.value = true

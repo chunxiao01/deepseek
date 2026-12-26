@@ -1,10 +1,11 @@
 <script lang="ts">
 import * as Vue from 'vue'
 import { clearHistory } from '@/services/chat'
-import { showToast } from '@/stores/toast'
+import { useToastStore } from '@/stores/toast'
 
 /** 删除确认保留在设置之上；失败可重试，成功只关闭确认弹窗。 */
 export const useHistoryDelete = () => {
+  const toast = useToastStore()
   const opened = Vue.ref(false)
   const busy = Vue.ref(false)
   let deleting = false
@@ -18,9 +19,9 @@ export const useHistoryDelete = () => {
     try {
       await clearHistory()
       opened.value = false
-      showToast({ key: 'historyDeleted' })
+      toast.show({ key: 'historyDeleted' })
     } catch {
-      showToast({ key: 'historyDeleteFailed', type: 'error' })
+      toast.show({ key: 'historyDeleteFailed', type: 'error' })
     } finally {
       deleting = false
       busy.value = false

@@ -3,7 +3,7 @@ import type { TranslationMessage } from '@/i18n'
 import { transcribe } from '@/services/api'
 import { startRecording, type Recording } from '@/services/speech'
 import { useSettingsStore } from '@/stores/settings'
-import { showToast } from '@/stores/toast'
+import { useToastStore } from '@/stores/toast'
 
 export type VoiceInputStatus = 'idle' | 'recording' | 'transcribing'
 
@@ -31,6 +31,7 @@ const describeRecordingError = (error: unknown): TranslationMessage => {
  */
 export const useVoiceInput = (onText: (text: string) => void) => {
   const settingsStore = useSettingsStore()
+  const toastStore = useToastStore()
   const status = ref<VoiceInputStatus>('idle')
   /** 本次录音已录秒数，只在录音中递增 */
   const seconds = ref(0)
@@ -89,11 +90,11 @@ export const useVoiceInput = (onText: (text: string) => void) => {
       if (text.trim()) {
         onTextCurrent(text.trim())
       } else {
-        showToast({ key: 'voiceInputEmpty' })
+        toastStore.show({ key: 'voiceInputEmpty' })
       }
     } catch {
       if (operation === currentOperation && !request?.signal.aborted) {
-        showToast({ key: 'voiceInputFailed' })
+        toastStore.show({ key: 'voiceInputFailed' })
       }
     } finally {
       if (operation === currentOperation) {
@@ -120,7 +121,7 @@ export const useVoiceInput = (onText: (text: string) => void) => {
     try {
       const nextRecording = await startRecording(() => {
         if (operation === currentOperation) {
-          showToast({ key: 'voiceInputLimitReached' })
+          toastStore.show({ key: 'voiceInputLimitReached' })
           void finish()
         }
       })
@@ -132,7 +133,7 @@ export const useVoiceInput = (onText: (text: string) => void) => {
     } catch (error) {
       if (operation === currentOperation) {
         status.value = 'idle'
-        showToast(describeRecordingError(error))
+        toastStore.show(describeRecordingError(error))
       }
     }
   }

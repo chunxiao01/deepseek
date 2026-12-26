@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
-import { resolvePinia } from '@/stores/pinia'
-import { cancelUpload, uploadAttachment } from '@/stores/attachments'
+import { useUploadsStore } from '@/stores/attachments'
 import type { TranslationMessage } from '@/i18n'
 import { createId } from '@/utils/id'
 import { isImage, resolveMimeType, validateFiles, type UploadTask } from '@/services/attachments'
@@ -18,9 +17,13 @@ type Draft = { text: string; attachments: DraftAttachment[] }
 
 export const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
 
-const upload = (attachment: DraftAttachment, apiKey: string) => {
+const upload = (
+  uploads: ReturnType<typeof useUploadsStore>,
+  attachment: DraftAttachment,
+  apiKey: string
+) => {
   // 上传任务负责记录错误，输入框的附件卡片展示失败及重试入口。
-  void uploadAttachment(
+  void uploads.uploadAttachment(
     apiKey,
     attachment.id,
     attachment.file,
@@ -72,7 +75,8 @@ export const useDraftsStore = defineStore('drafts', () => {
       })
     )
     updateDraft(sessionId, (draft) => ({ ...draft, attachments: [...draft.attachments, ...added] }))
-    added.forEach((attachment) => upload(attachment, apiKey))
+    const uploads = useUploadsStore()
+    added.forEach((attachment) => upload(uploads, attachment, apiKey))
     return null
   }
 
@@ -83,7 +87,7 @@ export const useDraftsStore = defineStore('drafts', () => {
   ) => {
     const attachment = getDraft(sessionId).attachments.find((item) => item.id === attachmentId)
     if (attachment) {
-      upload(attachment, apiKey)
+      upload(useUploadsStore(), attachment, apiKey)
     }
   }
 
@@ -92,7 +96,7 @@ export const useDraftsStore = defineStore('drafts', () => {
     if (!attachment) {
       return
     }
-    cancelUpload(attachment.id)
+    useUploadsStore().cancelUpload(attachment.id)
     updateDraft(sessionId, (draft) => ({
       ...draft,
       attachments: draft.attachments.filter((item) => item.id !== attachmentId),
@@ -106,13 +110,14 @@ export const useDraftsStore = defineStore('drafts', () => {
 
   /** 删除会话或替换历史成功后，释放尚未发送的草稿及上传任务。 */
   const clearDraft = (sessionId: string | null) => {
-    getDraft(sessionId).attachments.forEach((attachment) => cancelUpload(attachment.id))
+    const uploads = useUploadsStore()
+    getDraft(sessionId).attachments.forEach((attachment) => uploads.cancelUpload(attachment.id))
     updateDraft(sessionId, () => EMPTY_DRAFT)
   }
 
   const clearAllDrafts = () => {
     for (const draft of drafts.value.values()) {
-      draft.attachments.forEach((attachment) => cancelUpload(attachment.id))
+      draft.attachments.forEach((attachment) => useUploadsStore().cancelUpload(attachment.id))
     }
     drafts.value = new Map()
   }
@@ -129,25 +134,6 @@ export const useDraftsStore = defineStore('drafts', () => {
     clearAllDrafts,
   }
 })
-
-const draftsStore = () => useDraftsStore(resolvePinia())
-
-export const getDraft = (sessionId: string | null): Draft => draftsStore().getDraft(sessionId)
-
-export const setDraftText = (sessionId: string | null, text: string) =>
-  draftsStore().setDraftText(sessionId, text)
-
-export const addDraftFiles = (
-  sessionId: string | null,
-  files: File[],
-  apiKey: string
-): TranslationMessage | null => draftsStore().addDraftFiles(sessionId, files, apiKey)
-
-export const retryDraftAttachment = (
-  sessionId: string | null,
-  attachmentId: string,
-  apiKey: string
-) => draftsStore().retryDraftAttachment(sessionId, attachmentId, apiKey)
 
 /** 发送按钮和实际提交共用规则：有内容，且全部附件已上传成功。 */
 export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTask>) => {
@@ -173,12 +159,3 @@ export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTa
   }
   return { text, files }
 }
-
-export const removeDraftAttachment = (sessionId: string | null, attachmentId: string) =>
-  draftsStore().removeDraftAttachment(sessionId, attachmentId)
-
-export const clearSentDraft = (sessionId: string | null) => draftsStore().clearSentDraft(sessionId)
-
-export const clearDraft = (sessionId: string | null) => draftsStore().clearDraft(sessionId)
-
-export const clearAllDrafts = () => draftsStore().clearAllDrafts()

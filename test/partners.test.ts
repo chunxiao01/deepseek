@@ -4,14 +4,7 @@ import { test } from 'vitest'
 import { DEFAULT_SYSTEM_PROMPT, buildSystemPrompt } from '../src/services/chat/prompt.js'
 import { toRequestMessages } from '../src/services/chat/reply.js'
 import type { AssistantMessage, UserMessage } from '../src/services/chat/types.js'
-import {
-  activePartner,
-  addPartner,
-  removePartner,
-  setActivePartner,
-  updatePartner,
-  usePartnersStore,
-} from '../src/stores/partners.js'
+import { usePartnersStore } from '../src/stores/partners.js'
 import { pinia } from '../src/stores/pinia.js'
 
 const user = (id: string, content: string): UserMessage => ({
@@ -49,28 +42,29 @@ test('压缩摘要追加在搭档提示词之后', () => {
 })
 
 test('搭档的新增、编辑、删除与选中', () => {
-  const partnersStore = () => usePartnersStore(pinia)
-  const partner = addPartner()
-  assert.equal(partnersStore().partners.length, 1)
+  const store = usePartnersStore(pinia)
+  const partner = store.addPartner()
+  assert.equal(store.partners.length, 1)
 
-  updatePartner(partner.id, { name: '代码搭档', systemPrompt: '你是代码搭档', phi: '别写注释' })
-  const saved = partnersStore().partners[0]
+  store.updatePartner(partner.id, { name: '代码搭档', systemPrompt: '你是代码搭档', phi: '别写注释' })
+  const saved = store.partners[0]
   assert.equal(saved?.name, '代码搭档')
   assert.equal(saved?.systemPrompt, '你是代码搭档')
 
-  setActivePartner(partner.id)
-  assert.equal(activePartner()?.id, partner.id)
+  store.setActivePartner(partner.id)
+  assert.equal(store.activePartner()?.id, partner.id)
 
-  removePartner(partner.id)
-  assert.equal(partnersStore().partners.length, 0)
+  store.removePartner(partner.id)
+  assert.equal(store.partners.length, 0)
   // 删除当前搭档后自动取消选中
-  assert.equal(partnersStore().activeId, null)
-  assert.equal(activePartner(), undefined)
+  assert.equal(store.activeId, null)
+  assert.equal(store.activePartner(), undefined)
 })
 
 test('未选中搭档时 activePartner 为空', () => {
-  setActivePartner(null)
-  assert.equal(activePartner(), undefined)
+  const store = usePartnersStore(pinia)
+  store.setActivePartner(null)
+  assert.equal(store.activePartner(), undefined)
 })
 
 test('历史后指令位于历史之后、提问之前', () => {

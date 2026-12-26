@@ -7,7 +7,7 @@ import { getActiveCompaction } from '@/services/chat'
 import { compactSession, selectMessageVersion, stopCompact } from '@/services/chat'
 import { useChatStore } from '@/stores/chat'
 import type { Message, Session } from '@/services/chat'
-import { closeSearchPanel } from '@/stores/searchPanel'
+import { useSearchPanelStore } from '@/stores/searchPanel'
 import { provideScrollToBottom } from '@/composables/useScrollToBottom'
 import AssistantMessage from './AssistantMessage.vue'
 import CompactionMessage from './CompactionMessage.vue'
@@ -53,6 +53,7 @@ const scrollTopRef = ref(0)
 const restoreScrollRef = ref<{ messageId: string; top: number } | null>(null)
 const messages = computed(() => getVisibleMessages(props.session))
 const chatStore = useChatStore()
+const searchPanelStore = useSearchPanelStore()
 const { compacting, compactErrors } = storeToRefs(chatStore)
 const compactTask = computed(() => compacting.value[props.session.id])
 const compactError = computed(() => compactErrors.value[props.session.id])
@@ -137,7 +138,7 @@ const selectVersion = (messageId: string, anchorTop: number) => {
   }
   restoreScrollRef.value = { messageId, top: anchorTop }
   stickyRef.value = false
-  closeSearchPanel()
+  searchPanelStore.closeSearchPanel()
   selectMessageVersion(props.session.id, messageId)
 }
 
@@ -171,7 +172,7 @@ const attachScrollListener = () => {
 onMounted(attachScrollListener)
 watch(isMobile, attachScrollListener, { flush: 'post' })
 
-const closePanel = () => closeSearchPanel()
+const closePanel = () => searchPanelStore.closeSearchPanel()
 onMounted(closePanel)
 watch([sessionId, lastMessageId], closePanel, { flush: 'post' })
 

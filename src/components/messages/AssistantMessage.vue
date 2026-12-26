@@ -10,8 +10,8 @@ import { continueReply, regenerateReply } from '@/services/chat'
 import { stopReadAloud } from '@/services/speech'
 import type { AssistantMessage as AssistantMessageType } from '@/services/chat'
 import type { MessageVersions } from '@/services/chat'
-import { openSettings } from '@/stores/settingsDialog'
-import { toggleSearchPanel, useSearchPanelStore } from '@/stores/searchPanel'
+import { useSettingsDialogStore } from '@/stores/settingsDialog'
+import { useSearchPanelStore } from '@/stores/searchPanel'
 import { useReplyView } from '@/composables/useReplyView'
 import IconButton from '@/components/base/IconButton.vue'
 import Button from '@/components/base/Button.vue'
@@ -37,7 +37,9 @@ const props = defineProps<{
 
 const t = useTranslate()
 const view = useReplyView(() => props.message, () => props.streaming)
-const { entry: panelEntry } = storeToRefs(useSearchPanelStore())
+const settingsDialogStore = useSettingsDialogStore()
+const searchPanelStore = useSearchPanelStore()
+const { entry: panelEntry } = storeToRefs(searchPanelStore)
 
 const notice = computed(() => (props.streaming ? null : describeReply(props.message)))
 // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
@@ -111,7 +113,7 @@ const continueGeneration = () => {
           >{{ ' ' }}<button
             type="button"
             :class="styles.noticeAction"
-            @click="openSettings('data')"
+            @click="settingsDialogStore.openSettings('data')"
           >{{ t('changeApiKey') }}</button></template
         ><template v-if="inlineNotice.action === 'topUp'"
           >{{ ' ' }}<a
@@ -126,7 +128,7 @@ const continueGeneration = () => {
     <div
       v-if="!streaming && !refused && view.searchResults.length > 0"
       :class="clsx(styles.summary, panelEntry === summaryEntry && styles.summaryActive)"
-      @click="toggleSearchPanel(summaryEntry, view.searchResults)"
+      @click="searchPanelStore.toggleSearchPanel(summaryEntry, view.searchResults)"
     >
       <SiteThumbnails :sources="view.searchResults" />
       <span>

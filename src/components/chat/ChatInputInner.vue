@@ -9,28 +9,22 @@ import {
   IconStopFill16,
   IconThinkOutline14,
 } from '@/components/base/icons'
-import { setSearch, setThinking, useSettingsStore } from '@/stores/settings'
+import { useSettingsStore } from '@/stores/settings'
 import { useIsMobile } from '@/composables/useViewport'
 import { compactSession, sendMessage, stopCompact, stopReply } from '@/services/chat'
 import { useChatStore } from '@/stores/chat'
 import {
-  addDraftFiles,
-  clearDraft,
   EMPTY_DRAFT,
-  getDraft,
   prepareDraftMessage,
-  removeDraftAttachment,
-  retryDraftAttachment,
-  setDraftText,
   useDraftsStore,
 } from '@/stores/drafts'
 import { stopReadAloud } from '@/services/speech'
 import IconButton from '@/components/base/IconButton.vue'
 import Tooltip from '@/components/base/Tooltip.vue'
-import { ensureApiKey } from '@/stores/settingsDialog'
+import { useSettingsDialogStore } from '@/stores/settingsDialog'
 import { useFileDrop } from '@/composables/useFileDrop'
 import DragMask from './DragMask.vue'
-import { showToast } from '@/stores/toast'
+import { useToastStore } from '@/stores/toast'
 import { ACCEPT } from '@/services/attachments'
 import { useUploadsStore } from '@/stores/attachments'
 import DraftAttachments from './DraftAttachments.vue'
@@ -49,15 +43,18 @@ const t = useTranslate()
 const sessionId = computed(() => props.sessionId)
 const chatStore = useChatStore()
 const settingsStore = useSettingsStore()
+const draftsStore = useDraftsStore()
+const settingsDialogStore = useSettingsDialogStore()
+const toastStore = useToastStore()
 const { importingHistory, streaming: streamingSessions, compacting: compactingSessions } =
   storeToRefs(chatStore)
 const { thinking, search, locale } = storeToRefs(settingsStore)
-const { drafts } = storeToRefs(useDraftsStore())
+const { drafts } = storeToRefs(draftsStore)
 const { tasks } = storeToRefs(useUploadsStore())
 const draft = computed(() => drafts.value.get(sessionId.value) ?? EMPTY_DRAFT)
 const text = computed(() => draft.value.text)
 const attachments = computed(() => draft.value.attachments)
-const setText = (value: string) => setDraftText(sessionId.value, value)
+const setText = (value: string) => draftsStore.setDraftText(sessionId.value, value)
 const draftReady = computed(() => prepareDraftMessage(draft.value, tasks.value) !== null)
 const streaming = computed(
   () => sessionId.value !== null && Object.hasOwn(streamingSessions.value, sessionId.value)
@@ -97,22 +94,22 @@ watch(locale, updateToggleLabels, { flush: 'post' })
 onBeforeUnmount(() => toggleObserver?.disconnect())
 
 const acceptFiles = (files: File[]) => {
-  if (files.length === 0 || chatStore.importingHistory || !ensureApiKey()) {
+  if (files.length === 0 || chatStore.importingHistory || !settingsDialogStore.ensureApiKey()) {
     return
   }
-  const error = addDraftFiles(sessionId.value, files, settingsStore.apiKey ?? '')
+  const error = draftsStore.addDraftFiles(sessionId.value, files, settingsStore.apiKey ?? '')
   if (error) {
-    showToast(error)
+    toastStore.show(error)
   }
 }
 const retryFile = (id: string) => {
-  if (!chatStore.importingHistory && ensureApiKey()) {
-    retryDraftAttachment(sessionId.value, id, settingsStore.apiKey ?? '')
+  if (!chatStore.importingHistory && settingsDialogStore.ensureApiKey()) {
+    draftsStore.retryDraftAttachment(sessionId.value, id, settingsStore.apiKey ?? '')
   }
 }
 const removeFile = (id: string) => {
   if (!chatStore.importingHistory) {
-    removeDraftAttachment(sessionId.value, id)
+    draftsStore.removeDraftAttachment(sessionId.value, id)
   }
 }
 const dragging = useFileDrop(acceptFiles)
@@ -120,7 +117,7 @@ const dragging = useFileDrop(acceptFiles)
 /** 转写结果插入到光标处，并把光标移到插入内容之后 */
 const voice = useVoiceInput((transcript) => {
   const textarea = textareaRef.value
-  const current = getDraft(sessionId.value).text
+  const current = draftsStore.getDraft(sessionId.value).text
   const start = textarea?.selectionStart ?? current.length
   const end = textarea?.selectionEnd ?? current.length
   setText(current.slice(0, start) + transcript + current.slice(end))
@@ -164,36 +161,36 @@ const send = () => {
     return
   }
   // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。
-  const currentDraft = getDraft(id)
+    const currentDraft = draftsStore.getDraft(id)
   // /compact 在发送请求前拦截：不追加消息，直接压缩当前分支的上下文。
   if (currentDraft.text.trim() === '/compact') {
     if (currentDraft.attachments.length > 0) {
-      showToast({ key: 'compactAttachments', type: 'error' })
+        toastStore.show({ key: 'compactAttachments', type: 'error' })
       return
     }
     if (id === null) {
-      showToast({ key: 'compactNoSession', type: 'error' })
+        toastStore.show({ key: 'compactNoSession', type: 'error' })
       return
     }
-    if (!ensureApiKey()) {
+      if (!settingsDialogStore.ensureApiKey()) {
       return
     }
     const result = compactSession(id)
     if (result === 'started') {
-      clearDraft(id)
+        draftsStore.clearDraft(id)
       stopReadAloud()
       focusInput()
     } else if (result === 'empty') {
-      showToast({ key: 'compactNothing', type: 'error' })
+        toastStore.show({ key: 'compactNothing', type: 'error' })
     } else if (result === 'busy') {
-      showToast({ key: 'compactBusy', type: 'error' })
+        toastStore.show({ key: 'compactBusy', type: 'error' })
     }
     return
   }
   if (!prepareDraftMessage(currentDraft, tasks.value)) {
     return
   }
-  if (!ensureApiKey() || !sendMessage(id)) {
+    if (!settingsDialogStore.ensureApiKey() || !sendMessage(id)) {
     return
   }
   stopReadAloud()
@@ -251,13 +248,13 @@ const onTextareaPaste = (event: ClipboardEvent) => {
 }
 
 const onVoiceClick = () => {
-  if (voice.status !== 'idle' || (!chatStore.importingHistory && ensureApiKey())) {
+  if (voice.status !== 'idle' || (!chatStore.importingHistory && settingsDialogStore.ensureApiKey())) {
     void voice.toggle()
   }
 }
 
 const onPickFile = () => {
-  if (ensureApiKey()) {
+  if (settingsDialogStore.ensureApiKey()) {
     fileInputRef.value?.click()
   }
 }
@@ -300,7 +297,7 @@ const onFileInputChange = (event: Event) => {
             :class="clsx(styles.toggle, thinking && styles.selected)"
             :aria-label="t('thinkingSwitch')"
             :aria-pressed="thinking"
-            @click="setThinking(!thinking)"
+            @click="settingsStore.setThinking(!thinking)"
           >
             <IconThinkOutline14 />
             <span :class="styles.toggleLabel">{{ t('thinkingSwitch') }}</span>
@@ -312,7 +309,7 @@ const onFileInputChange = (event: Event) => {
             :class="clsx(styles.toggle, search && styles.selected)"
             :aria-label="t('search')"
             :aria-pressed="search"
-            @click="setSearch(!search)"
+            @click="settingsStore.setSearch(!search)"
           >
             <IconGlobeLanguageOutline14 />
             <span :class="styles.toggleLabel">{{ t('search') }}</span>

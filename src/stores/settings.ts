@@ -2,7 +2,6 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { TtsVoice } from '../services/api/speech.js'
 import { normalizeLocation, type UserLocation } from '../services/location.js'
-import { resolvePinia } from './pinia.js'
 
 export type Locale = 'zh-CN' | 'en-US'
 
@@ -315,68 +314,3 @@ export const useSettingsStore = defineStore('settings', () => {
         resetContextSettings,
     }
 })
-
-/**
- * 兼容原有模块级函数导出：
- * 调用方不需要改成 store.setXxx，仍可 `import { setLocale } from './settings.js'`。
- * 显式 useSettingsStore(resolvePinia())：组件外调用也可执行，同时兼容测试中激活的独立 Pinia。
- */
-export const setLocale = (locale: Locale) => {
-    useSettingsStore(resolvePinia()).setLocale(locale)
-}
-
-export const setLocation = (value: UserLocation | null) => {
-    useSettingsStore(resolvePinia()).setLocation(value)
-}
-
-export const setThemePreference = (themePreference: ThemePreference) => {
-    useSettingsStore(resolvePinia()).setThemePreference(themePreference)
-}
-
-export const setTtsVoice = (ttsVoice: TtsVoice) => {
-    useSettingsStore(resolvePinia()).setTtsVoice(ttsVoice)
-}
-
-export const setApiKey = (apiKey: string | null) => {
-    useSettingsStore(resolvePinia()).setApiKey(apiKey)
-}
-
-export const setThinking = (thinking: boolean) => {
-    useSettingsStore(resolvePinia()).setThinking(thinking)
-}
-
-export const setSearch = (search: boolean) => {
-    useSettingsStore(resolvePinia()).setSearch(search)
-}
-
-export const setSiderCollapsed = (siderCollapsed: boolean) => {
-    useSettingsStore(resolvePinia()).setSiderCollapsed(siderCollapsed)
-}
-
-export const setSafetyCheck = (safetyCheck: boolean) => {
-    useSettingsStore(resolvePinia()).setSafetyCheck(safetyCheck)
-}
-
-export const setAutoCompact = (autoCompact: boolean) => {
-    useSettingsStore(resolvePinia()).setAutoCompact(autoCompact)
-}
-
-export const setContextLimit = (value: number) => {
-    useSettingsStore(resolvePinia()).setContextLimit(value)
-}
-
-export const setCompactThreshold = (value: number) => {
-    useSettingsStore(resolvePinia()).setCompactThreshold(value)
-}
-
-export const setCompactRetainPercent = (value: number) => {
-    useSettingsStore(resolvePinia()).setCompactRetainPercent(value)
-}
-
-export const compactRetainTokens = (): number => {
-    return useSettingsStore(resolvePinia()).compactRetainTokens()
-}
-
-export const resetContextSettings = () => {
-    useSettingsStore(resolvePinia()).resetContextSettings()
-}

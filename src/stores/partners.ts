@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import { resolvePinia } from '@/stores/pinia'
 import { createId } from '@/utils/id'
 
 /**
@@ -145,18 +144,3 @@ export const usePartnersStore = defineStore('partners', () => {
 
   return { partners, activeId, activePartner, addPartner, updatePartner, removePartner, setActivePartner }
 })
-
-const partnersStore = () => usePartnersStore(resolvePinia())
-
-/** 当前选中的搭档；未选择或已被删除时返回 undefined。 */
-export const activePartner = (): Partner | undefined => partnersStore().activePartner()
-
-export const addPartner = (): Partner => partnersStore().addPartner()
-
-export const updatePartner = (id: string, patch: Partial<Omit<Partner, 'id'>>) =>
-  partnersStore().updatePartner(id, patch)
-
-export const removePartner = (id: string) => partnersStore().removePartner(id)
-
-/** 选择搭档；传 null 表示改用默认提示词。 */
-export const setActivePartner = (id: string | null) => partnersStore().setActivePartner(id)

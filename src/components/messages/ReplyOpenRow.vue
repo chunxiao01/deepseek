@@ -7,7 +7,7 @@ import {
   IconBrowseWarningOutline16,
 } from '@/components/base/icons'
 import type { OpenStep, Source } from '@/services/chat'
-import { toggleSearchPanel } from '@/stores/searchPanel'
+import { useSearchPanelStore } from '@/stores/searchPanel'
 import ReplyToolRow from './ReplyToolRow.vue'
 import ReplyPageLink from './ReplyPageLink.vue'
 import styles from './ReplyArea.module.css'
@@ -19,6 +19,7 @@ const props = defineProps<{
 }>()
 
 const t = useTranslate()
+const searchPanelStore = useSearchPanelStore()
 const allFailed = computed(() => props.step.pages.every((page) => page.status === 'failed'))
 const count = computed(() => props.step.pages.length)
 const intro = computed(() =>
@@ -29,7 +30,7 @@ const icon = computed(() => (allFailed.value ? IconBrowseWarningOutline16 : Icon
 const viewAll = () => {
   const step = props.step
   const panelEntry = `open-${step.pages[0]?.id}`
-  toggleSearchPanel(
+  searchPanelStore.toggleSearchPanel(
     panelEntry,
     props.sources.filter((source) => step.pages.some((page) => page.url === source.url))
   )

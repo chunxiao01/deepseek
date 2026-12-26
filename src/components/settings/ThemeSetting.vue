@@ -3,7 +3,7 @@ import { computed, type Component } from 'vue'
 import { storeToRefs } from 'pinia'
 import clsx from 'clsx'
 import { useTranslate, type TranslationKey } from '@/i18n'
-import { setThemePreference, useSettingsStore, type ThemePreference } from '@/stores/settings'
+import { useSettingsStore, type ThemePreference } from '@/stores/settings'
 import {
   IconDarkOutline16,
   IconFollowsystemOutline16,
@@ -16,7 +16,8 @@ import styles from './Settings.module.css'
  * 与下方语言选项连续排列。
  */
 const t = useTranslate()
-const { themePreference } = storeToRefs(useSettingsStore())
+const settingsStore = useSettingsStore()
+const { themePreference } = storeToRefs(settingsStore)
 const label = computed(() => t('avatarMenuSettingsDialogThemeItemLabel'))
 
 const themeOptions: { value: ThemePreference; label: TranslationKey; icon: Component }[] = [
@@ -51,7 +52,7 @@ const themeOptions: { value: ThemePreference; label: TranslationKey; icon: Compo
         :class="
           clsx(styles.themeOption, themePreference === option.value && styles.themeOptionSelected)
         "
-        @click="setThemePreference(option.value)"
+        @click="settingsStore.setThemePreference(option.value)"
       >
         <component :is="option.icon" />
         {{ t(option.label) }}

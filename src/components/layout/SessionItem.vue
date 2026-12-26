@@ -7,7 +7,7 @@ import { renameSession, selectSession } from '@/services/chat'
 import type { SessionSummary } from '@/services/chat'
 import IconButton from '@/components/base/IconButton.vue'
 import Menu from '@/components/base/Menu.vue'
-import { closeMobileSider } from '@/stores/mobileSider'
+import { useMobileSiderStore } from '@/stores/mobileSider'
 import styles from './SessionItem.module.css'
 
 const props = defineProps<{
@@ -17,6 +17,7 @@ const props = defineProps<{
 }>()
 
 const t = useTranslate()
+const mobileSiderStore = useMobileSiderStore()
 const editing = ref(false)
 const displayTitle = computed(() => props.session.title || t('untitledChat'))
 
@@ -63,7 +64,7 @@ const onRenameKeydown = (event: KeyboardEvent) => {
 
 const onSelect = () => {
   selectSession(props.session.id)
-  closeMobileSider()
+  mobileSiderStore.closeMobileSider()
 }
 </script>
 

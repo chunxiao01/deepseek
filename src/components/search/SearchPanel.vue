@@ -3,19 +3,20 @@ import { storeToRefs } from 'pinia'
 import { useTranslate } from '@/i18n'
 import { IconCloseOutline16 } from '@/components/base/icons'
 import IconButton from '@/components/base/IconButton.vue'
-import { closeSearchPanel, useSearchPanelStore } from '@/stores/searchPanel'
+import { useSearchPanelStore } from '@/stores/searchPanel'
 import SourceCard from './SourceCard.vue'
 import styles from './SearchPanel.module.css'
 
 const t = useTranslate()
-const { entry, sources } = storeToRefs(useSearchPanelStore())
+const searchPanelStore = useSearchPanelStore()
+const { entry, sources } = storeToRefs(searchPanelStore)
 </script>
 
 <template>
   <aside v-if="entry" :class="styles.panel">
     <div :class="styles.header">
       <div role="heading" :class="styles.title">{{ t('searchResult') }}</div>
-      <IconButton :icon="IconCloseOutline16" :aria-label="t('close')" @click="closeSearchPanel" />
+      <IconButton :icon="IconCloseOutline16" :aria-label="t('close')" @click="searchPanelStore.closeSearchPanel()" />
     </div>
     <div :class="styles.content">
       <SourceCard

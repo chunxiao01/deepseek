@@ -3,11 +3,12 @@ import { IconMenuOutline20, IconNewChatOutline20 } from '@/components/base/icons
 import { useTranslate } from '@/i18n'
 import { newChat } from '@/services/chat'
 import IconButton from '@/components/base/IconButton.vue'
-import { openMobileSider } from '@/stores/mobileSider'
+import { useMobileSiderStore } from '@/stores/mobileSider'
 import styles from './MobileHeader.module.css'
 
 defineProps<{ title?: string }>()
 const t = useTranslate()
+const mobileSiderStore = useMobileSiderStore()
 </script>
 
 <template>
@@ -17,7 +18,7 @@ const t = useTranslate()
       tone="primary"
       :icon="IconMenuOutline20"
       :aria-label="t('expandSiderbarButton')"
-      @click="openMobileSider"
+      @click="mobileSiderStore.openMobileSider()"
     />
     <template v-if="title !== undefined">
       <div :class="styles.title">{{ title }}</div>

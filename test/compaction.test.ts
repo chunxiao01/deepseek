@@ -9,7 +9,8 @@ import {
   type CompactRound,
 } from '../src/services/chat/compact.js'
 import { DEFAULT_SYSTEM_PROMPT, buildSystemPrompt } from '../src/services/chat/prompt.js'
-import { compactRetainTokens } from '../src/stores/settings.js'
+import { useSettingsStore } from '../src/stores/settings.js'
+import { pinia } from '../src/stores/pinia.js'
 import type { AssistantMessage, UserMessage } from '../src/services/chat/types.js'
 
 const user = (id: string, content: string): UserMessage => ({
@@ -95,7 +96,7 @@ test('system 复用正式请求的提示词并携带旧摘要', () => {
 })
 
 test('默认保留预算是上下文上限的 16%', () => {
-  assert.equal(compactRetainTokens(), 160_000)
+  assert.equal(useSettingsStore(pinia).compactRetainTokens(), 160_000)
 })
 
 test('上下文超限错误识别', async () => {

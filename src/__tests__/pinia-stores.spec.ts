@@ -4,14 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDraftsStore } from '@/stores/drafts'
 import { useChatStore } from '@/stores/chat'
 import { newChat } from '@/services/chat'
-import {
-  activePartner,
-  addPartner,
-  removePartner,
-  setActivePartner,
-  updatePartner,
-  usePartnersStore,
-} from '@/stores/partners'
+import { usePartnersStore } from '@/stores/partners'
 import { useSettingsStore } from '@/stores/settings'
 import { useToastStore } from '@/stores/toast'
 import { useMobileSiderStore } from '@/stores/mobileSider'
@@ -53,18 +46,18 @@ describe('Pinia state layer', () => {
   it('partners are replaced immutably, persisted, and invalidated on removal', () => {
     const store = usePartnersStore()
     const before = store.partners
-    const partner = addPartner()
+    const partner = store.addPartner()
     expect(store.partners).not.toBe(before)
     expect(store.partners).toHaveLength(1)
-    updatePartner(partner.id, { name: '代码搭档', systemPrompt: '你是代码审查搭档' })
+    store.updatePartner(partner.id, { name: '代码搭档', systemPrompt: '你是代码审查搭档' })
     expect(store.partners[0]?.name).toBe('代码搭档')
-    setActivePartner(partner.id)
-    expect(activePartner()?.id).toBe(partner.id)
+    store.setActivePartner(partner.id)
+    expect(store.activePartner()?.id).toBe(partner.id)
     expect(localStorage.getItem('chat-demo:partner-active')).toBe(partner.id)
-    removePartner(partner.id)
+    store.removePartner(partner.id)
     expect(store.partners).toHaveLength(0)
     expect(store.activeId).toBeNull()
-    expect(activePartner()).toBeUndefined()
+    expect(store.activePartner()).toBeUndefined()
   })
 
   it('drafts replace Map snapshots and keep empty drafts out of state', () => {

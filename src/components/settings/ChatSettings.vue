@@ -7,12 +7,6 @@ import {
   MAX_CONTEXT_LIMIT,
   MIN_COMPACT_RETAIN_PERCENT,
   MIN_CONTEXT_LIMIT,
-  resetContextSettings,
-  setAutoCompact,
-  setCompactRetainPercent,
-  setCompactThreshold,
-  setContextLimit,
-  setSafetyCheck,
   useSettingsStore,
 } from '@/stores/settings'
 import NumberSetting from './NumberSetting.vue'
@@ -21,8 +15,9 @@ import styles from './Settings.module.css'
 
 /** 安全审核与上下文压缩；默认值与设置层保持一致。 */
 const t = useTranslate()
+const settingsStore = useSettingsStore()
 const { safetyCheck, autoCompact, contextLimit, compactThreshold, compactRetainPercent } =
-  storeToRefs(useSettingsStore())
+  storeToRefs(settingsStore)
 </script>
 
 <template>
@@ -30,13 +25,13 @@ const { safetyCheck, autoCompact, contextLimit, compactThreshold, compactRetainP
     :label="t('settingsSafetyCheck')"
     :description="t('settingsSafetyCheckDescription')"
     :checked="safetyCheck"
-    :on-change="setSafetyCheck"
+    :on-change="settingsStore.setSafetyCheck"
   />
   <SwitchSetting
     :label="t('settingsAutoCompact')"
     :description="t('settingsAutoCompactDescription')"
     :checked="autoCompact"
-    :on-change="setAutoCompact"
+    :on-change="settingsStore.setAutoCompact"
   />
   <NumberSetting
     :label="t('settingsContextLimit')"
@@ -45,7 +40,7 @@ const { safetyCheck, autoCompact, contextLimit, compactThreshold, compactRetainP
     :min="MIN_CONTEXT_LIMIT"
     :max="MAX_CONTEXT_LIMIT"
     :step="1000"
-    :on-change="setContextLimit"
+    :on-change="settingsStore.setContextLimit"
   />
   <NumberSetting
     :label="t('settingsCompactThreshold')"
@@ -54,7 +49,7 @@ const { safetyCheck, autoCompact, contextLimit, compactThreshold, compactRetainP
     :min="1"
     :max="contextLimit - 1"
     :step="1000"
-    :on-change="setCompactThreshold"
+    :on-change="settingsStore.setCompactThreshold"
   />
   <NumberSetting
     :label="t('settingsCompactRetainPercent')"
@@ -63,10 +58,10 @@ const { safetyCheck, autoCompact, contextLimit, compactThreshold, compactRetainP
     :min="MIN_COMPACT_RETAIN_PERCENT"
     :max="MAX_COMPACT_RETAIN_PERCENT"
     :step="1"
-    :on-change="setCompactRetainPercent"
+    :on-change="settingsStore.setCompactRetainPercent"
   />
   <div :class="styles.contextActions">
-    <Button variant="outlined" size="m" @click="resetContextSettings()">
+    <Button variant="outlined" size="m" @click="settingsStore.resetContextSettings()">
       {{ t('settingsRestoreContextDefaults') }}
     </Button>
   </div>

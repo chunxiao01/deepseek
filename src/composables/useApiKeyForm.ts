@@ -1,12 +1,13 @@
 import { computed, ref } from 'vue'
 import { ApiError, verifyApiKey } from '@/services/api'
 import { classifyApiError } from '@/services/api'
-import { setApiKey } from '@/stores/settings'
+import { useSettingsStore } from '@/stores/settings'
 import { useTranslate } from '@/i18n'
 
 /** 输入 API Key 后先用 GET /models 校验，通过才保存 */
 export const useApiKeyForm = (onSaved?: () => void) => {
   const t = useTranslate()
+  const settingsStore = useSettingsStore()
   const value = ref('')
   const verifying = ref(false)
   const failure = ref<{ cause: unknown } | null>(null)
@@ -40,7 +41,7 @@ export const useApiKeyForm = (onSaved?: () => void) => {
     failure.value = null
     try {
       await verifyApiKey(apiKey)
-      setApiKey(apiKey)
+      settingsStore.setApiKey(apiKey)
       value.value = ''
       onSaved?.()
     } catch (e) {

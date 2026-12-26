@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import { resolvePinia } from '@/stores/pinia'
 import type { LinkedMessage } from '@/i18n'
 
 const DURATION = 3000
@@ -25,7 +24,3 @@ export const useToastStore = defineStore('toast', () => {
 
   return { id, message, show }
 })
-
-const toastStore = () => useToastStore(resolvePinia())
-
-export const showToast = (message: LinkedMessage | string) => toastStore().show(message)

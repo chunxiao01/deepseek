@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
-import { resolvePinia } from '@/stores/pinia'
 import { getAbortReason, throwIfAborted } from '@/utils/abort'
 import { isUploadImageOversized } from '@/utils/resizeUploadImage'
 import { uploadFile } from '@/services/api'
@@ -143,18 +142,3 @@ export const useUploadsStore = defineStore('uploads', () => {
 
   return { tasks, setTask, uploadAttachment, cancelUpload, checkImageFileIds }
 })
-
-const uploadsStore = () => useUploadsStore(resolvePinia())
-
-export const uploadAttachment = (
-  apiKey: string,
-  id: string,
-  blob: Blob,
-  name: string,
-  isImage: boolean
-) => uploadsStore().uploadAttachment(apiKey, id, blob, name, isImage)
-
-export const cancelUpload = (id: string) => uploadsStore().cancelUpload(id)
-
-export const checkImageFileIds = (files: FileAttachment[], signal: AbortSignal) =>
-  uploadsStore().checkImageFileIds(files, signal)

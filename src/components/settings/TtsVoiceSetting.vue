@@ -3,13 +3,14 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTranslate } from '@/i18n'
 import Select from '@/components/base/Select.vue'
-import { setTtsVoice, useSettingsStore } from '@/stores/settings'
+import { useSettingsStore } from '@/stores/settings'
 import type { TtsVoice } from '@/services/api'
 import SettingCell from './SettingCell.vue'
 
 /** 朗读音色：stella（海星，女声）/ tide（暗潮，男声） */
 const t = useTranslate()
-const { ttsVoice } = storeToRefs(useSettingsStore())
+const settingsStore = useSettingsStore()
+const { ttsVoice } = storeToRefs(settingsStore)
 
 const voiceOptions = computed<{ value: TtsVoice; label: string }[]>(() => [
   { value: 'stella', label: t('settingsTtsVoiceStella') },
@@ -24,7 +25,7 @@ const voiceOptions = computed<{ value: TtsVoice; label: string }[]>(() => [
         :ariaLabel="t('settingsTtsVoice')"
         :value="ttsVoice"
         :options="voiceOptions"
-        :on-change="setTtsVoice"
+        :on-change="settingsStore.setTtsVoice"
       />
     </template>
   </SettingCell>

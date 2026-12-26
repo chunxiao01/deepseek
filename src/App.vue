@@ -12,19 +12,19 @@ import {
 } from '@/services/chat'
 import { useChatStore } from '@/stores/chat'
 import SearchPanel from '@/components/search/SearchPanel.vue'
-import { closeSearchPanel } from '@/stores/searchPanel'
+import { useSearchPanelStore } from '@/stores/searchPanel'
 import SessionView from '@/components/session/SessionView.vue'
 import MobileHeader from '@/components/session/MobileHeader.vue'
 import Welcome from '@/components/session/Welcome.vue'
-import { ensureApiKey } from '@/stores/settingsDialog'
+import { useSettingsDialogStore } from '@/stores/settingsDialog'
 import SettingsDialog from '@/components/settings/SettingsDialog.vue'
 import Toast from '@/components/base/Toast.vue'
-import { showToast } from '@/stores/toast'
+import { useToastStore } from '@/stores/toast'
 import { onUploadNotice } from '@/services/attachments'
 import Button from '@/components/base/Button.vue'
 import { stopReadAloud } from '@/services/speech'
 import CollapsedSider from '@/components/layout/CollapsedSider.vue'
-import { closeMobileSider } from '@/stores/mobileSider'
+import { useMobileSiderStore } from '@/stores/mobileSider'
 import Sider from '@/components/layout/Sider.vue'
 import MobileSider from '@/components/layout/MobileSider.vue'
 import styles from '@/assets/styles/app.module.css'
@@ -33,6 +33,10 @@ const t = useTranslate()
 const isMobile = useIsMobile()
 const settingsStore = useSettingsStore()
 const chatStore = useChatStore()
+const searchPanelStore = useSearchPanelStore()
+const settingsDialogStore = useSettingsDialogStore()
+const toastStore = useToastStore()
+const mobileSiderStore = useMobileSiderStore()
 const { locale, siderCollapsed: siderCollapsedPreference } = storeToRefs(settingsStore)
 // 移动端侧边栏以独立抽屉管理开合状态
 const siderCollapsed = computed(() => siderCollapsedPreference.value && !isMobile.value)
@@ -69,17 +73,17 @@ let stopChatPersistence: (() => void) | undefined
 
 onMounted(() => {
   document.documentElement.lang = locale.value
-  stopUploadNotice = onUploadNotice(showToast)
+  stopUploadNotice = onUploadNotice((notice) => toastStore.show(notice))
   stopChatPersistence = bindChatPersistence()
   // 搜索结果面板只属于当前会话
-  closeSearchPanel()
+  searchPanelStore.closeSearchPanel()
   // 切换会话时停止朗读
   stopReadAloud()
   // 移动端选中会话、切换布局后收起抽屉
-  closeMobileSider()
+  mobileSiderStore.closeMobileSider()
   void initChat()
   // 首次打开先在设置里输入 API Key
-  ensureApiKey()
+  settingsDialogStore.ensureApiKey()
 })
 
 onBeforeUnmount(() => {
@@ -91,11 +95,11 @@ watch(locale, (value) => {
   document.documentElement.lang = value
 })
 // 搜索结果面板只属于当前会话
-watch(activeId, () => closeSearchPanel(), { flush: 'post' })
+watch(activeId, () => searchPanelStore.closeSearchPanel(), { flush: 'post' })
 // 切换会话时停止朗读
 watch(activeId, () => stopReadAloud(), { flush: 'post' })
 // 移动端选中会话、切换布局后收起抽屉
-watch([activeId, isMobile], () => closeMobileSider(), { flush: 'post' })
+watch([activeId, isMobile], () => mobileSiderStore.closeMobileSider(), { flush: 'post' })
 
 const loadingFailed = computed(() => (!ready.value ? initError.value : sessionLoadError.value))
 const retryLoading = () => {

@@ -13,15 +13,9 @@ import {
   isContextOverflowError,
   isRetryableApiError,
 } from '@/services/api/errors'
-import {
-  cancelUpload,
-  checkImageFileIds,
-  uploadAttachment,
-  useUploadsStore,
-} from '@/stores/attachments'
+import { useUploadsStore } from '@/stores/attachments'
 import { describeUploadError } from '@/services/attachments'
-import { compactRetainTokens } from '@/stores/settings'
-import { activePartner } from '@/stores/partners'
+import { usePartnersStore } from '@/stores/partners'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
 import {
   buildCompactionMessages,
@@ -31,13 +25,7 @@ import {
   type CompactPlan,
 } from './compact.js'
 import * as db from '@/services/storage/chatDb'
-import {
-  clearAllDrafts,
-  clearDraft,
-  clearSentDraft,
-  getDraft,
-  prepareDraftMessage,
-} from '@/stores/drafts'
+import { prepareDraftMessage, useDraftsStore } from '@/stores/drafts'
 import { createLatestReminder } from './latestReminder.js'
 import {
   applyEvent,
@@ -77,6 +65,8 @@ type CompactionResult =
 const chatStore = () => useChatStore(resolvePinia())
 const uploadsStore = () => useUploadsStore(resolvePinia())
 const settingsStore = () => useSettingsStore(resolvePinia())
+const draftsStore = () => useDraftsStore(resolvePinia())
+const partnersStore = () => usePartnersStore(resolvePinia())
 
 /** Pinia store 的当前状态快照视图（只读读取；更新一律走 set/$patch）。 */
 const get = (): ChatState => chatStore() as unknown as ChatState
@@ -445,7 +435,7 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     sessionAccess.clear()
     unsavedSessions.clear()
     pendingFiles.clear()
-    clearAllDrafts()
+    draftsStore().clearAllDrafts()
     set({
       ready: true,
       initError: false,
@@ -540,7 +530,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     sessionAccess.delete(id)
     unsavedSessions.delete(id)
     pendingFiles.delete(id)
-    clearDraft(id)
+    draftsStore().clearDraft(id)
     set((state) => ({
       sessions: state.sessions.filter((session) => session.id !== id),
       sessionCache: Object.fromEntries(
@@ -585,7 +575,7 @@ export const sendMessage = (targetSessionId: string | null) => {
   if (get().importingHistory || !get().ready) {
     return false
   }
-  const prepared = prepareDraftMessage(getDraft(targetSessionId), uploadsStore().tasks)
+  const prepared = prepareDraftMessage(draftsStore().getDraft(targetSessionId), uploadsStore().tasks)
   if (!prepared) {
     return false
   }
@@ -599,7 +589,7 @@ export const sendMessage = (targetSessionId: string | null) => {
     return false
   }
   if (sessionId === null) {
-    const partner = activePartner()
+  const partner = partnersStore().activePartner()
     const session: Session = {
       id: createId(),
       title: '',
@@ -651,7 +641,7 @@ export const sendMessage = (targetSessionId: string | null) => {
     ])
   }
   persist(sessionId)
-  clearSentDraft(targetSessionId)
+  draftsStore().clearSentDraft(targetSessionId)
   void streamReply(sessionId, reply, { history, question })
   return true
 }
@@ -905,7 +895,7 @@ const autoCompactIfNeeded = async (
   }
   const plan = planCompaction(
     getContextRounds(request.history),
-    { retainTokens: compactRetainTokens() },
+      { retainTokens: settingsStore().compactRetainTokens() },
     active?.upToId
   )
   if (!plan) {
@@ -987,7 +977,7 @@ export const compactSession = (sessionId: string): CompactSessionResult => {
   const active = getActiveCompaction(session.compaction, path)
   const plan = planCompaction(
     getContextRounds(path),
-    { retainTokens: compactRetainTokens() },
+    { retainTokens: settingsStore().compactRetainTokens() },
     active?.upToId
   )
   if (!plan) {
@@ -1054,7 +1044,7 @@ const ensureServerId = async (apiKey: string, file: FileAttachment): Promise<str
   if (!blob) {
     return null
   }
-  return uploadAttachment(apiKey, file.id, blob, file.name, file.isImage)
+    return uploadsStore().uploadAttachment(apiKey, file.id, blob, file.name, file.isImage)
 }
 
 /** 用会话里的最新消息替换请求快照：重传前会重置附件的 serverId，快照必须跟着更新 */
@@ -1108,7 +1098,7 @@ const prepareFiles = async (
     ...request.question.files,
     ...getContextRounds(contextHistory()).flatMap(([user]) => user.files),
   ]
-  const checked = await Promise.race([checkImageFileIds(files, signal), aborted])
+    const checked = await Promise.race([uploadsStore().checkImageFileIds(files, signal), aborted])
   if (checked.size > 0) {
     saveServerIds(sessionId, checked)
     request = refreshRequest(sessionId, request)
@@ -1221,7 +1211,7 @@ const reuploadInvalidatedFiles = (sessionId: string, request: Request, error: un
   }
   updateSession(sessionId, (current) => ({ ...current, messages }))
   // 上传任务里可能还留着同一个失效的 serverId，清掉后 ensureServerId 才会重新上传
-  localIds.forEach(cancelUpload)
+  localIds.forEach((id) => uploadsStore().cancelUpload(id))
   persist(sessionId)
   return true
 }

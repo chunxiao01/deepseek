@@ -7,7 +7,7 @@ import { useTranslate } from '@/i18n'
 import { IconSearchOutline16, IconSearchWarningOutline16 } from '@/components/base/icons'
 import { isDeepSearchKind, isImageSearchKind, type SearchStep } from '@/services/chat'
 import type { AssistantMessage } from '@/services/chat'
-import { toggleSearchPanel, useSearchPanelStore } from '@/stores/searchPanel'
+import { useSearchPanelStore } from '@/stores/searchPanel'
 import SiteThumbnails from '@/components/search/SiteThumbnails.vue'
 import styles from './ReplyArea.module.css'
 
@@ -45,7 +45,8 @@ const useTicker = (active: Ref<boolean>, interval: number) => {
 }
 
 const t = useTranslate()
-const { entry } = storeToRefs(useSearchPanelStore())
+const searchPanelStore = useSearchPanelStore()
+const { entry } = storeToRefs(searchPanelStore)
 const active = computed(() => props.step.status === 'wip' && props.step.queries.length > 1)
 const tick = useTicker(active, 2000)
 
@@ -87,7 +88,7 @@ const summaryText = computed(() =>
 
 const onRowClick = () => {
   if (clickable.value) {
-    toggleSearchPanel(panelEntry.value, props.step.results)
+    searchPanelStore.toggleSearchPanel(panelEntry.value, props.step.results)
   }
 }
 </script>

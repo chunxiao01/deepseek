@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia'
 import { useTranslate } from '@/i18n'
 import DeepSeekLogo from '@/components/base/DeepSeekLogo.vue'
 import { IconPanelLeftOutline16, IconSettingsOutline16, NewChatIcon } from '@/components/base/icons'
-import { setSiderCollapsed } from '@/stores/settings'
+import { useSettingsStore } from '@/stores/settings'
 import { groupSessions } from '@/services/chat'
 import { newChat, removeSession } from '@/services/chat'
 import { useChatStore } from '@/stores/chat'
@@ -13,9 +13,9 @@ import type { SessionSummary } from '@/services/chat'
 import Button from '@/components/base/Button.vue'
 import IconButton from '@/components/base/IconButton.vue'
 import Modal from '@/components/base/Modal.vue'
-import { showToast } from '@/stores/toast'
-import { openSettings } from '@/stores/settingsDialog'
-import { closeMobileSider } from '@/stores/mobileSider'
+import { useToastStore } from '@/stores/toast'
+import { useSettingsDialogStore } from '@/stores/settingsDialog'
+import { useMobileSiderStore } from '@/stores/mobileSider'
 import SessionItem from './SessionItem.vue'
 import styles from './Sider.module.css'
 
@@ -23,6 +23,10 @@ import styles from './Sider.module.css'
 const props = defineProps<{ mobile?: boolean }>()
 const t = useTranslate()
 const chatStore = useChatStore()
+const settingsStore = useSettingsStore()
+const toastStore = useToastStore()
+const settingsDialogStore = useSettingsDialogStore()
+const mobileSiderStore = useMobileSiderStore()
 const { sessions, activeId } = storeToRefs(chatStore)
 const now = ref<number>(Date.now())
 const groups = computed(() => groupSessions(sessions.value, now.value, t))
@@ -57,15 +61,15 @@ onBeforeUnmount(() => {
 
 const onCollapseClick = () => {
   if (props.mobile) {
-    closeMobileSider()
+    mobileSiderStore.closeMobileSider()
   } else {
-    setSiderCollapsed(true)
+    settingsStore.setSiderCollapsed(true)
   }
 }
 
 const onNewChat = () => {
   newChat()
-  closeMobileSider()
+  mobileSiderStore.closeMobileSider()
 }
 
 const requestDelete = (session: SessionSummary) => {
@@ -92,7 +96,7 @@ const confirmDelete = async () => {
     if (await removeSession(target.id)) {
       deleting.value = null
     } else {
-      showToast({ key: 'sessionDeleteFailed', type: 'error' })
+      toastStore.show({ key: 'sessionDeleteFailed', type: 'error' })
     }
   } finally {
     deletePending.value = false
@@ -132,7 +136,7 @@ const confirmDelete = async () => {
       </div>
     </div>
     <div :class="styles.bottom">
-      <button type="button" :class="styles.settings" @click="openSettings('general')">
+      <button type="button" :class="styles.settings" @click="settingsDialogStore.openSettings('general')">
         <span :class="styles.settingsIcon"><IconSettingsOutline16 /></span>
         <span :class="styles.settingsLabel">{{ t('settings') }}</span>
       </button>

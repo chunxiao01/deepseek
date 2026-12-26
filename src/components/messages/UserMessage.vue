@@ -11,7 +11,7 @@ import type { UserMessage as UserMessageType } from '@/services/chat'
 import type { MessageVersions } from '@/services/chat'
 import Button from '@/components/base/Button.vue'
 import IconButton from '@/components/base/IconButton.vue'
-import { ensureApiKey } from '@/stores/settingsDialog'
+import { useSettingsDialogStore } from '@/stores/settingsDialog'
 import BranchSwitcher from './BranchSwitcher.vue'
 import MessageFile from './MessageFile.vue'
 import CopyButton from './CopyButton.vue'
@@ -30,6 +30,7 @@ const props = defineProps<{
 }>()
 
 const t = useTranslate()
+const settingsDialogStore = useSettingsDialogStore()
 const editing = ref(false)
 const draft = ref(props.message.content)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
@@ -53,7 +54,7 @@ watch(
 const sendEdit = () => {
   if (
     canSend.value &&
-    ensureApiKey() &&
+    settingsDialogStore.ensureApiKey() &&
     editMessage(props.sessionId, props.message.id, draft.value.trim())
   ) {
     stopReadAloud()

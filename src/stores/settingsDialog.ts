@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { resolvePinia } from '@/stores/pinia'
 import { useSettingsStore } from '@/stores/settings'
 
 /** 设置弹窗的分组：通用设置 / 对话与上下文 / 搭档 / 数据管理 */
@@ -22,7 +21,7 @@ export const useSettingsDialogStore = defineStore('settingsDialog', () => {
 
   /** 没有 API Key 时打开设置并选中 API Key 所在的「数据管理」，返回是否已有 Key */
   const ensureApiKey = () => {
-    if (useSettingsStore(resolvePinia()).apiKey) {
+    if (useSettingsStore().apiKey) {
       return true
     }
     openSettings('data')
@@ -31,11 +30,3 @@ export const useSettingsDialogStore = defineStore('settingsDialog', () => {
 
   return { open, section, openSettings, closeSettings, ensureApiKey }
 })
-
-const settingsDialogStore = () => useSettingsDialogStore(resolvePinia())
-
-export const openSettings = (section: SettingsSection) => settingsDialogStore().openSettings(section)
-
-export const closeSettings = () => settingsDialogStore().closeSettings()
-
-export const ensureApiKey = () => settingsDialogStore().ensureApiKey()

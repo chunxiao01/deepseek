@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import { resolvePinia } from '@/stores/pinia'
 import type { Source } from '@/services/chat'
 
 /** 右侧「搜索结果」面板：同一入口再次点击收起，换入口时替换内容 */
@@ -26,10 +25,3 @@ export const useSearchPanelStore = defineStore('searchPanel', () => {
 
   return { entry, sources, toggleSearchPanel, closeSearchPanel }
 })
-
-const searchPanelStore = () => useSearchPanelStore(resolvePinia())
-
-export const toggleSearchPanel = (entry: string, sources: Source[]) =>
-  searchPanelStore().toggleSearchPanel(entry, sources)
-
-export const closeSearchPanel = () => searchPanelStore().closeSearchPanel()
