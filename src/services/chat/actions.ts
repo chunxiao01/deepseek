@@ -7,9 +7,11 @@ export {
   retrySaveSessions,
   bindChatPersistence,
   replaceHistory,
+  mergeHistory,
   newChat,
   selectSession,
   renameSession,
+  setSessionPinned,
   removeSession,
 } from './sessionActions.js'
 export {
@@ -19,6 +21,9 @@ export {
   regenerateReply,
   editMessage,
   selectMessageVersion,
+  setMessageFeedback,
+  canBranchReply,
+  branchConversation,
   continueReply,
   retryUpload,
 } from './messageActions.js'

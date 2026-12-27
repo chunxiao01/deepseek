@@ -3,10 +3,11 @@ import { IconMenuOutline20, IconNewChatOutline20 } from '@/components/base/icons
 import { useTranslate } from '@/i18n'
 import { newChat } from '@/services/chat'
 import IconButton from '@/components/base/IconButton.vue'
+import ShareButton from '@/components/messages/ShareButton.vue'
 import { useMobileSiderStore } from '@/stores/mobileSider'
 import styles from './MobileHeader.module.css'
 
-defineProps<{ title?: string }>()
+defineProps<{ title?: string; shareText?: string }>()
 const t = useTranslate()
 const mobileSiderStore = useMobileSiderStore()
 </script>
@@ -28,6 +29,14 @@ const mobileSiderStore = useMobileSiderStore()
         :icon="IconNewChatOutline20"
         :aria-label="t('newChat')"
         @click="newChat"
+      />
+      <ShareButton
+        v-if="shareText"
+        :text="shareText"
+        :tooltip="t('share')"
+        size="xl"
+        tone="primary"
+        :icon-size="18"
       />
     </template>
   </div>

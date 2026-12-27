@@ -1,5 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { createId } from '@/utils/id'
 import { toSessionSummary, type Session, type SessionSummary } from '@/services/chat/types'
+import { toSessionFile } from '@/services/history/toArchive'
 
 /** IndexedDB 存储结构版本；新增或调整存储、索引时递增。 */
 const DB_VERSION = 11
@@ -25,7 +27,7 @@ interface ChatDB extends DBSchema {
   files: { key: string; value: StoredFile }
   /**
    * 历史导入的暂存：导入过程中会话与原件只写入这两个存储，`sessions` / `files` 保持不变；
-   * 全部校验通过后在一个事务中替换正式数据并清空暂存，失败时只清空暂存。
+   * 全部校验通过后在一个事务中合并进正式数据并清空暂存，失败时只清空暂存。
    */
   sessionsStaging: { key: string; value: Session }
   filesStaging: { key: string; value: StoredFile }
@@ -81,6 +83,9 @@ export const loadSessionSummaries = async (): Promise<SessionSummary[]> =>
 export const loadSession = async (id: string): Promise<Session | undefined> =>
   (await getDB()).get('sessions', id)
 
+/** 读取全部会话完整内容，用于构建历史搜索索引。 */
+export const loadAllSessions = async (): Promise<Session[]> => (await getDB()).getAll('sessions')
+
 export const saveSession = async (session: Session, files: StoredFile[] = []): Promise<void> => {
   const summary = storedSummary(session)
   const tx = (await getDB()).transaction(['sessions', 'sessionSummaries', 'files'], 'readwrite')
@@ -111,6 +116,35 @@ export const renameSession = async (id: string, title: string): Promise<void> =>
         const session = await sessions.get(id)
         if (session) {
           session.title = title
+          await sessions.put(session)
+          await tx.objectStore('sessionSummaries').put(storedSummary(session))
+        }
+      } catch (error) {
+        abortTransaction(tx)
+        throw error
+      }
+    })(),
+    tx.done,
+  ])
+}
+
+/** 未打开的会话也可置顶：同一事务同步更新详情与列表摘要，不修改 updatedAt。 */
+export const setSessionPinned = async (
+  id: string,
+  pinnedAt: number | undefined
+): Promise<void> => {
+  const tx = (await getDB()).transaction(['sessions', 'sessionSummaries'], 'readwrite')
+  await Promise.all([
+    (async () => {
+      try {
+        const sessions = tx.objectStore('sessions')
+        const session = await sessions.get(id)
+        if (session) {
+          if (pinnedAt === undefined) {
+            delete session.pinnedAt
+          } else {
+            session.pinnedAt = pinnedAt
+          }
           await sessions.put(session)
           await tx.objectStore('sessionSummaries').put(storedSummary(session))
         }
@@ -263,6 +297,194 @@ export const commitStaging = async (): Promise<SessionSummary[]> => {
   await Promise.all([move('sessionsStaging', 'sessions'), move('filesStaging', 'files'), tx.done])
   // 直接返回本次提交的列表，调用方无需在替换成功后再发起可能失败的读取。
   return summaries
+}
+
+const sameFileContent = async (a: Blob, b: Blob): Promise<boolean> => {
+  if (a.size !== b.size) {
+    return false
+  }
+  const [left, right] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()])
+  const leftBytes = new Uint8Array(left)
+  const rightBytes = new Uint8Array(right)
+  for (let i = 0; i < leftBytes.length; i++) {
+    if (leftBytes[i] !== rightBytes[i]) {
+      return false
+    }
+  }
+  return true
+}
+
+/** 键顺序无关的会话内容比较，用于识别重复导入。 */
+const canonicalValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value.map(canonicalValue)
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value as Record<string, unknown>)
+        .sort()
+        .map((key) => [key, canonicalValue((value as Record<string, unknown>)[key])])
+    )
+  }
+  return value
+}
+
+const sessionFingerprint = (session: Session) => {
+  // 用导出格式做归一化比较：导出会把消息 ID 重新编号，并丢掉仅本地存在的字段；
+  // 本地原文与导出再导入的版本只有经过同一套转换后才能可靠识别为同一会话。
+  try {
+    const normalized = toSessionFile(session, () => null)
+    return JSON.stringify(canonicalValue({ ...normalized, id: undefined }))
+  } catch {
+    return null
+  }
+}
+
+/** 文件内容冲突时给导入附件换新 ID，并同步改写导入会话里的引用。 */
+const remapSessionFiles = (session: Session, ids: ReadonlyMap<string, string>): Session => {
+  if (ids.size === 0) {
+    return session
+  }
+  let changed = false
+  const messages = session.messages.map((message) => {
+    if (message.role !== 'user' || message.files.length === 0) {
+      return message
+    }
+    let filesChanged = false
+    const files = message.files.map((file) => {
+      const nextId = ids.get(file.id)
+      if (nextId === undefined || nextId === file.id) {
+        return file
+      }
+      filesChanged = true
+      return { ...file, id: nextId }
+    })
+    if (!filesChanged) {
+      return message
+    }
+    changed = true
+    return { ...message, files }
+  })
+  return changed ? { ...session, messages } : session
+}
+
+export type MergeStagingResult = {
+  /** 合并完成后的完整摘要列表 */
+  summaries: SessionSummary[]
+  /** 新增的会话数，包含因 ID 冲突而另存一份的导入会话 */
+  added: number
+  /** 与本地内容完全一致而跳过的会话数 */
+  skipped: number
+}
+
+/**
+ * 把暂存的导入数据合并进正式数据，不清理任何已有会话或附件。
+ *
+ * - 会话 ID 不存在：直接加入；
+ * - 会话 ID 相同且内容一致：跳过，重复导入同一备份不会产生更多副本；
+ * - 会话 ID 相同但内容不同：本地保持不动，导入版本分配新 ID 后一并保留（标题不加标记）；
+ * - 文件 ID 相同且内容一致：复用已有原件；内容不同：导入版本换新 ID 并改写引用，原文件不动。
+ * 所有写入在一个读写事务中完成，失败时正式数据不变。
+ */
+export const mergeStaging = async (): Promise<MergeStagingResult> => {
+  const connection = await getDB()
+  const existingFileIds = new Set((await connection.getAllKeys('files')).map(String))
+  const stagedFileIds = (await connection.getAllKeys('filesStaging')).map(String)
+  const usedFileIds = new Set([...existingFileIds, ...stagedFileIds])
+  const fileIdRemap = new Map<string, string>()
+  // 文件内容比较需要把 Blob 读出来，不能放在事务里 await，否则事务会提前结束。
+  for (const id of stagedFileIds) {
+    if (!existingFileIds.has(id)) {
+      continue
+    }
+    const [existing, staged] = await Promise.all([
+      connection.get('files', id),
+      connection.get('filesStaging', id),
+    ])
+    if (!existing || !staged || (await sameFileContent(existing.blob, staged.blob))) {
+      continue
+    }
+    let nextId = createId()
+    while (usedFileIds.has(nextId)) {
+      nextId = createId()
+    }
+    usedFileIds.add(nextId)
+    fileIdRemap.set(id, nextId)
+  }
+
+  const existingSessions = await connection.getAll('sessions')
+  const existingSessionIds = new Set(existingSessions.map((session) => session.id))
+  // 内容指纹用于识别重复导入：同 ID 冲突另存的副本没有改标题，再次导入同一归档时仍能认出来。
+  const existingFingerprints = new Set(
+    existingSessions.map(sessionFingerprint).filter((value): value is string => value !== null)
+  )
+  const stagedSessionIds = (await connection.getAllKeys('sessionsStaging')).map(String)
+  const usedSessionIds = new Set([...existingSessionIds, ...stagedSessionIds])
+  const tx = connection.transaction(
+    ['sessions', 'sessionSummaries', 'files', 'sessionsStaging', 'filesStaging'],
+    'readwrite'
+  )
+  const sessionsStore = tx.objectStore('sessions')
+  const summariesStore = tx.objectStore('sessionSummaries')
+  const filesStore = tx.objectStore('files')
+  let added = 0
+  let skipped = 0
+  let summaries: SessionSummary[] = []
+  try {
+    // 先处理原件：只新增缺少的文件，或写入冲突后换新 ID 的导入文件。
+    for (
+      let fileCursor = await tx.objectStore('filesStaging').openCursor();
+      fileCursor;
+      fileCursor = await fileCursor.continue()
+    ) {
+      const staged = fileCursor.value
+      const nextId = fileIdRemap.get(staged.id)
+      if (nextId !== undefined) {
+        await filesStore.put({ id: nextId, blob: staged.blob })
+      } else if (!existingFileIds.has(staged.id)) {
+        await filesStore.put(staged)
+      }
+    }
+
+    for (
+      let sessionCursor = await tx.objectStore('sessionsStaging').openCursor();
+      sessionCursor;
+      sessionCursor = await sessionCursor.continue()
+    ) {
+      const candidate = remapSessionFiles(sessionCursor.value, fileIdRemap)
+      const fingerprint = sessionFingerprint(candidate)
+      const idTaken = existingSessionIds.has(candidate.id)
+      if (fingerprint !== null && existingFingerprints.has(fingerprint)) {
+        skipped += 1
+        continue
+      }
+      if (fingerprint !== null) {
+        existingFingerprints.add(fingerprint)
+      }
+      let nextId = candidate.id
+      if (idTaken) {
+        nextId = createId()
+        while (usedSessionIds.has(nextId)) {
+          nextId = createId()
+        }
+        usedSessionIds.add(nextId)
+      }
+      existingSessionIds.add(nextId)
+      const merged = nextId === candidate.id ? candidate : { ...candidate, id: nextId }
+      await sessionsStore.put(merged)
+      await summariesStore.put(storedSummary(merged))
+      added += 1
+    }
+
+    await tx.objectStore('sessionsStaging').clear()
+    await tx.objectStore('filesStaging').clear()
+    summaries = (await summariesStore.getAll()).map(toSessionSummary)
+    await tx.done
+  } catch (error) {
+    abortTransaction(tx)
+    throw error
+  }
+  return { summaries, added, skipped }
 }
 
 /** 本地存储失败不打断对话，只在控制台留痕 */

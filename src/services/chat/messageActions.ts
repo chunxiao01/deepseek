@@ -2,7 +2,13 @@ import { createId } from '@/utils/id'
 import { prepareDraftMessage } from '@/stores/drafts'
 import { appendBranch, getVisibleMessages, selectVersion } from './branches.js'
 import { canContinueReply } from './reply.js'
-import { toSessionSummary, type AssistantMessage, type Session, type UserMessage } from './types.js'
+import {
+  toSessionSummary,
+  type AssistantMessage,
+  type MessageFeedback,
+  type Session,
+  type UserMessage,
+} from './types.js'
 import {
   MODEL,
   draftsStore,
@@ -17,6 +23,7 @@ import {
   set,
   settingsStore,
   touchSession,
+  trimSessionCache,
   updateReply,
   updateSession,
   uploadsStore,
@@ -29,13 +36,14 @@ export const stopCompact = (sessionId: string) => getCompactTask(sessionId)?.con
 
 /** 按当前开关创建回复：深度思考对应 thinking，智能搜索控制 deepseek_web_search。 */
 const createReply = (): AssistantMessage => {
-  const { thinking, search } = settingsStore()
+  const { thinking, search, model, reasoningEffort } = settingsStore()
   return {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model: MODEL,
+    model: model || MODEL,
     thinking,
+    ...(reasoningEffort ? { reasoningEffort } : {}),
     search,
     prefix: true,
     status: 'pending',
@@ -195,6 +203,106 @@ export const selectMessageVersion = (sessionId: string, messageId: string) => {
   persist(sessionId)
 }
 
+/** 点赞/点踩只保存在本机消息上；再次点击同项取消，点另一项则切换。 */
+export const setMessageFeedback = (
+  sessionId: string,
+  messageId: string,
+  feedback: MessageFeedback | null
+) => {
+  if (get().importingHistory || runtime.deletingSessions.has(sessionId)) {
+    return
+  }
+  const session = getSession(sessionId)
+  if (!session || isSessionBusy(sessionId)) {
+    return
+  }
+  let changed = false
+  updateSession(sessionId, (current) => ({
+    ...current,
+    messages: current.messages.map((message) => {
+      if (
+        message.id !== messageId ||
+        message.role !== 'assistant' ||
+        (message.feedback ?? null) === feedback
+      ) {
+        return message
+      }
+      changed = true
+      if (feedback) {
+        return { ...message, feedback }
+      }
+      const next = { ...message }
+      delete next.feedback
+      return next
+    }),
+  }))
+  if (changed) {
+    persist(sessionId)
+  }
+}
+
+/** 已结束并保留内容的轮次才可分支；生成中、出错或忙时不可用。 */
+export const canBranchReply = (message: AssistantMessage) =>
+  message.status === 'done' || message.status === 'stopped'
+
+const usageRecordCount = (message: AssistantMessage) =>
+  message.usageHistory?.length ?? (message.usage ? 1 : 0)
+
+/**
+ * 在新对话中分支：把当前可见分支截至这条助手回复的历史复制到新会话并切换过去。
+ * 原会话完全不变；新会话里的历史用量只用于展示，不重复计入本地 Token 统计。
+ */
+export const branchConversation = (sessionId: string, messageId: string): string | null => {
+  if (get().importingHistory || runtime.deletingSessions.has(sessionId)) {
+    return null
+  }
+  if (isSessionBusy(sessionId)) {
+    return null
+  }
+  const source = getSession(sessionId)
+  if (!source) {
+    return null
+  }
+  const visible = getVisibleMessages(source)
+  const index = visible.findIndex((message) => message.id === messageId)
+  const target = visible[index]
+  if (!target || target.role !== 'assistant' || !canBranchReply(target)) {
+    return null
+  }
+  const messages = structuredClone(visible.slice(0, index + 1))
+  for (const message of messages) {
+    if (message.role !== 'assistant') {
+      continue
+    }
+    const inherited = usageRecordCount(message)
+    if (inherited > 0) {
+      message.usageInheritedCount = inherited
+    }
+  }
+  const now = Date.now()
+  const session: Session = {
+    id: createId(),
+    title: source.title,
+    createdAt: now,
+    updatedAt: now,
+    messages,
+    rootMessageId: messages[0]?.id ?? null,
+    ...(source.partner ? { partner: structuredClone(source.partner) } : {}),
+    ...(source.compaction && messages.some((message) => message.id === source.compaction!.upToId)
+      ? { compaction: structuredClone(source.compaction) }
+      : {}),
+  }
+  touchSession(session.id)
+  set((state) => ({
+    sessions: [toSessionSummary(session), ...state.sessions],
+    sessionCache: { ...state.sessionCache, [session.id]: session },
+    activeId: session.id,
+  }))
+  persist(session.id)
+  trimSessionCache()
+  return session.id
+}
+
 /** 继续最后一条未完成的回答：保留原消息与开关，仅将新流的内容追加到原块之后。 */
 export const continueReply = (sessionId: string, messageId: string) => {
   if (get().importingHistory || runtime.deletingSessions.has(sessionId)) {
@@ -215,12 +323,13 @@ export const continueReply = (sessionId: string, messageId: string) => {
   ) {
     return
   }
-  const { thinking, search } = settingsStore()
+  const { thinking, search, model, reasoningEffort } = settingsStore()
   const reply: AssistantMessage = {
     ...previous,
     // 未记录请求配置的回复，续写时使用默认模型和当前开关。
-    model: previous.model ?? MODEL,
+    model: previous.model ?? model ?? MODEL,
     thinking: previous.thinking ?? thinking,
+    reasoningEffort: previous.reasoningEffort ?? reasoningEffort ?? undefined,
     search: previous.search ?? search,
     status: 'pending',
     stopReason: undefined,

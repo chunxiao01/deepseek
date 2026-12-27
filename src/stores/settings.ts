@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { TtsVoice } from '../services/api/speech.js'
 import { normalizeLocation, type UserLocation } from '@/services/location'
+import type { ChatModel } from '@/services/api/types'
 
 export type Locale = 'zh-CN' | 'en-US'
 
@@ -15,6 +16,10 @@ type Settings = {
     themePreference: ThemePreference
     location: UserLocation | null
     ttsVoice: TtsVoice
+    /** 之后发送、重新生成、编辑与继续生成的回复使用的模型；默认 deepseek-flash。 */
+    model: ChatModel
+    /** 思考强度；null 表示沿用服务端默认档位。 */
+    reasoningEffort: string | null
     thinking: boolean
     search: boolean
     siderCollapsed: boolean
@@ -44,6 +49,8 @@ const KEYS = {
     location: 'chat-demo:location',
     themePreference: 'chat-demo:theme-preference',
     ttsVoice: 'chat-demo:tts-voice',
+    model: 'chat-demo:model',
+    reasoningEffort: 'chat-demo:reasoning-effort',
     thinking: 'chat-demo:thinking',
     search: 'chat-demo:search',
     siderCollapsed: 'chat-demo:sider-collapsed',
@@ -146,6 +153,9 @@ const initialCompactThreshold = readNumber(
     initialContextLimit - 1
 )
 
+const initialModel = read(KEYS.model)?.trim() || 'deepseek-flash'
+const initialReasoningEffort = read(KEYS.reasoningEffort)?.trim() || null
+
 /**
  * 与原 Zustand `create(() => ({ ... }))` 的初始化时机保持一致：
  * 模块加载时读取一次 localStorage，Pinia store 首次创建时使用这份初始值。
@@ -156,6 +166,8 @@ const initialSettings: Settings = {
     location: initialLocation(),
     themePreference: initialThemePreference(),
     ttsVoice: initialTtsVoice(),
+    model: initialModel,
+    reasoningEffort: initialReasoningEffort,
     thinking: read(KEYS.thinking) === 'true',
     search: read(KEYS.search) === 'true',
     siderCollapsed: read(KEYS.siderCollapsed) === 'true',
@@ -173,6 +185,8 @@ export const useSettingsStore = defineStore('settings', () => {
     const themePreference = ref<ThemePreference>(initialSettings.themePreference)
     const location = ref<UserLocation | null>(initialSettings.location)
     const ttsVoice = ref<TtsVoice>(initialSettings.ttsVoice)
+    const model = ref<ChatModel>(initialSettings.model)
+    const reasoningEffort = ref<string | null>(initialSettings.reasoningEffort)
     const thinking = ref(initialSettings.thinking)
     const search = ref(initialSettings.search)
     const siderCollapsed = ref(initialSettings.siderCollapsed)
@@ -201,6 +215,18 @@ export const useSettingsStore = defineStore('settings', () => {
     function setTtsVoice(value: TtsVoice) {
         write(KEYS.ttsVoice, value)
         ttsVoice.value = value
+    }
+
+    function setModel(value: string) {
+        const next = value.trim() || 'deepseek-flash'
+        write(KEYS.model, next)
+        model.value = next
+    }
+
+    function setReasoningEffort(value: string | null) {
+        const next = value?.trim() || null
+        write(KEYS.reasoningEffort, next)
+        reasoningEffort.value = next
     }
 
     function setApiKey(value: string | null) {
@@ -312,6 +338,8 @@ export const useSettingsStore = defineStore('settings', () => {
         themePreference,
         location,
         ttsVoice,
+        model,
+        reasoningEffort,
         thinking,
         search,
         siderCollapsed,
@@ -324,6 +352,8 @@ export const useSettingsStore = defineStore('settings', () => {
         setLocation,
         setThemePreference,
         setTtsVoice,
+        setModel,
+        setReasoningEffort,
         setApiKey,
         setThinking,
         setSearch,

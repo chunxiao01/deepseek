@@ -4,7 +4,12 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTranslate } from '@/i18n'
 import DeepSeekLogo from '@/components/base/DeepSeekLogo.vue'
-import { IconPanelLeftOutline16, IconSettingsOutline16, NewChatIcon } from '@/components/base/icons'
+import {
+  IconPanelLeftOutline16,
+  IconSearchOutline16,
+  IconSettingsOutline16,
+  NewChatIcon,
+} from '@/components/base/icons'
 import { useSettingsStore } from '@/stores/settings'
 import { groupSessions } from '@/services/chat'
 import { newChat, removeSession } from '@/services/chat'
@@ -17,6 +22,7 @@ import { useToastStore } from '@/stores/toast'
 import { useSettingsDialogStore } from '@/stores/settingsDialog'
 import { useMobileSiderStore } from '@/stores/mobileSider'
 import SessionItem from './SessionItem.vue'
+import SessionSearch from './SessionSearch.vue'
 import styles from './Sider.module.css'
 
 /** 展开的侧边栏：名称与收起按钮、开启新对话、按时间分组的会话列表、底部设置；移动端放在抽屉里，收起按钮关闭抽屉 */
@@ -32,6 +38,7 @@ const now = ref<number>(Date.now())
 const groups = computed(() => groupSessions(sessions.value, now.value, t))
 const deleting = ref<SessionSummary | null>(null)
 const deletePending = ref(false)
+const searchOpen = ref(false)
 
 let timer: ReturnType<typeof setTimeout> | undefined
 const refresh = () => {
@@ -110,14 +117,26 @@ const confirmDelete = async () => {
       <div :class="styles.appName">
         <DeepSeekLogo :label="t('appName')" />
       </div>
-      <IconButton
-        size="m"
-        :icon="IconPanelLeftOutline16"
-        :tooltip="t('collapseSiderbarButton')"
-        tooltip-placement="bottom"
-        @click="onCollapseClick"
-      />
+      <div :class="styles.topActions">
+        <IconButton
+          size="m"
+          :icon="IconSearchOutline16"
+          :tooltip="t('searchSessions')"
+          tooltip-placement="bottom"
+          :aria-expanded="searchOpen"
+          @pointerdown.stop
+          @click="searchOpen = !searchOpen"
+        />
+        <IconButton
+          size="m"
+          :icon="IconPanelLeftOutline16"
+          :tooltip="t('collapseSiderbarButton')"
+          tooltip-placement="bottom"
+          @click="onCollapseClick"
+        />
+      </div>
     </div>
+    <SessionSearch :open="searchOpen" :on-close="() => (searchOpen = false)" />
     <button type="button" :class="styles.newChat" @click="onNewChat">
       <span :class="styles.newChatIcon"><NewChatIcon /></span>{{ t('newChat') }}
     </button>

@@ -1,0 +1,192 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 16px 0;
+  background-color: rgba(0, 0, 0, 0.36);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+
+  [data-ds-dark-theme] & {
+    background-color: rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* 参考官网：有搜索词时展开为 72vh 的搜索弹窗，没有搜索词时只显示顶部搜索条 */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(660px, calc(100vw - 24px));
+  max-width: 660px;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+  border-radius: 20px;
+  background-color: var(--dsw-alias-bg-layer-2);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.04),
+    0 4px 10px rgba(0, 0, 0, 0.02);
+}
+
+.dialogSearching {
+  height: 72vh;
+  height: 72dvh;
+}
+
+.searchRow {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 60px;
+  padding: 12px 12px 12px 8px;
+}
+
+.searchRowActive {
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.searchIcon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 28px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+
+  &::placeholder {
+    color: var(--dsw-alias-label-tertiary);
+  }
+}
+
+.divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 20px;
+  margin: 0 12px;
+  background-color: var(--dsw-alias-border-l1);
+}
+
+.closeButton {
+  flex-shrink: 0;
+}
+
+.list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+.hint {
+  margin: auto;
+  padding: 20px 10px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 67px;
+  padding: 10px 12px 10px 10px;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &.itemActive {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.itemTitle {
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.itemSnippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mark {
+  border-radius: 2px;
+  background-color: transparent;
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 600;
+}
+
+@media not all and (min-width: 768px) {
+  .backdrop {
+    align-items: stretch;
+    justify-content: stretch;
+    padding: 0;
+    background-color: var(--dsw-alias-bg-layer-2);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .dialog,
+  .dialogSearching {
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .searchRow {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+
+  .list {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}

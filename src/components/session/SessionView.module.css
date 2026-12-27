@@ -25,6 +25,12 @@
   color: var(--dsw-alias-label-primary);
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
 .withCollapsedSider {
   margin-left: 113px;
 }

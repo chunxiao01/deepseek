@@ -3,7 +3,7 @@ import * as db from '@/services/storage/chatDb'
 import type { ArchiveInspection } from '@/services/history/inspectArchive'
 import type { ImportSource } from '@/services/history/source'
 import type { ImportProgressCallback } from '@/services/history/importArchive'
-import { replaceHistory } from './actions'
+import { mergeHistory, replaceHistory } from './actions'
 import { useChatStore } from '@/stores/chat'
 import { resolvePinia } from '@/stores/pinia'
 import type { Session } from './types'
@@ -58,22 +58,30 @@ export const inspectHistory = (source: ImportSource): Promise<ArchiveInspection>
     return inspectArchive(source)
   })
 
+export type ImportHistoryResult = {
+  /** 实际新增的会话数，包含同 ID 不同内容而另存一份的导入会话 */
+  imported: number
+  /** 与本地完全一致而跳过的重复会话数 */
+  skipped: number
+}
+
 /**
- * 确认覆盖后调用：先检查 ZIP 格式与版本，校验失败时保留正在生成的回答；
- * 通过后从 ZIP 流式写入暂存，成功才替换原有会话与图片原件。
- * 传入 sessionIds 时只导入选中的会话；未选中任何会话时不改动本地数据。返回导入的会话数。
+ * 确认合并后调用：先检查 ZIP 格式与版本，校验失败时保留正在生成的回答；
+ * 通过后从 ZIP 流式写入暂存，成功后在一个事务里合并进原有会话与图片原件（不清空旧数据）。
+ * 传入 sessionIds 时只导入选中的会话；未选中任何会话时不改动本地数据。
  */
 export const importHistory = (
   source: ImportSource,
   options: { sessionIds?: ReadonlySet<string>; onProgress?: ImportProgressCallback } = {}
-): Promise<number> =>
+): Promise<ImportHistoryResult> =>
   enqueueBackup(async () => {
     if (options.sessionIds?.size === 0) {
-      return 0
+      return { imported: 0, skipped: 0 }
     }
     const { checkArchiveFormat, importArchive } = await import('@/services/history/importArchive')
     await checkArchiveFormat(source)
-    return replaceHistory(() => importArchive(source, options))
+    const result = await mergeHistory(() => importArchive(source, options))
+    return { imported: result.added, skipped: result.skipped }
   })
 
 /** 确认删除后调用：以空历史原子替换全部本地会话与附件，保留 API Key 和其他设置。 */

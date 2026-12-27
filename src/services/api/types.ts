@@ -4,7 +4,8 @@
  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
  */
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro'
+/** 模型 ID 来自 `GET /models`；当前官方常见值是 deepseek-flash / deepseek-v4-pro。 */
+export type ChatModel = string
 
 // ---------- 响应：内容块 ----------
 
@@ -177,6 +178,11 @@ export type CreateMessageRequest = {
   system: string
   messages: MessageParam[]
   thinking: { type: 'enabled' | 'disabled' }
+  /**
+   * Anthropic Messages API 的思考强度参数。仅在 thinking.type 为 enabled 时发送；
+   * 取值来自模型列表的 effort.supported_levels。
+   */
+  output_config?: { effort: string }
   tools: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
   /** 设置 high 时进入扩展模式；关闭安全审核时省略该字段。 */
   safety_check?: { level: 'high' }

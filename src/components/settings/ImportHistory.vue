@@ -10,7 +10,7 @@ import { useTranslate } from '@/i18n'
 import SettingCell from './SettingCell.vue'
 import styles from './Settings.module.css'
 
-/** 导入 = 覆盖：用选中文件替换本地全部会话与附件。 */
+/** 导入 = 合并：把选中的归档会话加入本地列表，保留已有会话与附件。 */
 const props = defineProps<{
   historyImport: HistoryImport
   disabled: boolean

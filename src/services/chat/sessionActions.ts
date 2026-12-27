@@ -213,6 +213,66 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
   }
 }
 
+/**
+ * 把导入内容合并进现有历史对话：不清空已有会话、附件、草稿或当前会话。
+ * 与 replaceHistory 一样先写入暂存，校验与写入全部成功后在一个事务里合并；
+ * 中途失败时清除暂存，正式数据保持导入前的状态。
+ */
+export const mergeHistory = async (
+  write: () => Promise<void>
+): Promise<{ summaries: SessionSummary[]; added: number; skipped: number }> => {
+  if (get().importingHistory) {
+    throw new Error('History import is already in progress')
+  }
+  set({ importingHistory: true })
+  try {
+    for (const controller of Object.values(get().streaming)) {
+      controller.abort()
+    }
+    for (const task of Object.values(get().compacting)) {
+      task.controller.abort()
+    }
+    await Promise.all(runtime.deletionTasks)
+    runtime.historyEpoch += 1
+    runtime.initTask = undefined
+    runtime.sessionLoads.clear()
+    await waitForIdle()
+    await db.clearStaging()
+    let result: Awaited<ReturnType<typeof db.mergeStaging>>
+    try {
+      await write()
+      result = await db.mergeStaging()
+    } catch (error) {
+      await db.clearStaging().catch(db.reportStorageError('clear unfinished history merge'))
+      throw error
+    }
+    runtime.sessionAccess.clear()
+    runtime.unsavedSessions.clear()
+    runtime.pendingFiles.clear()
+    set({
+      ready: true,
+      initError: false,
+      sessions: sortSessions(result.summaries),
+      sessionCache: {},
+      sessionLoadErrors: {},
+      sessionSaveErrors: {},
+      compacting: {},
+      compactErrors: {},
+    })
+    return result
+  } finally {
+    set({ importingHistory: false })
+    retrySaveSessions()
+    const { activeId, ready } = get()
+    // 合并失败时原有详情仍在；成功时刚清空了缓存，这里恢复当前打开的会话。
+    if (activeId !== null) {
+      void ensureSessionLoaded(activeId)
+    } else if (!ready) {
+      void initChat()
+    }
+  }
+}
+
 export const newChat = () => {
   if (!get().importingHistory) {
     set({ activeId: null })
@@ -247,6 +307,28 @@ export const renameSession = (id: string, title: string) => {
       ),
     }))
     void db.renameSession(id, title).catch(db.reportStorageError('rename session'))
+  }
+}
+
+/**
+ * 置顶/取消置顶。置顶不刷新 updatedAt，只记录置顶时间，取消后仍留在原来的时间分组。
+ * 未打开的会话只改摘要列表并写入数据库，下次打开详情时自然带上同一字段。
+ */
+export const setSessionPinned = (id: string, pinned: boolean) => {
+  if (get().importingHistory || runtime.deletingSessions.has(id)) {
+    return
+  }
+  const pinnedAt = pinned ? Date.now() : undefined
+  if (getSession(id)) {
+    updateSession(id, (session) => ({ ...session, pinnedAt }))
+    persist(id)
+  } else {
+    set((state) => ({
+      sessions: sortSessions(
+        state.sessions.map((session) => (session.id === id ? { ...session, pinnedAt } : session))
+      ),
+    }))
+    void db.setSessionPinned(id, pinnedAt).catch(db.reportStorageError('pin session'))
   }
 }
 

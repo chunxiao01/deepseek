@@ -73,6 +73,11 @@ export type ReplyBlock = ThinkingPart | TextPart | ServerToolBlock
  */
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 
+/** 单次请求的用量记录；requestedAt 仅用于按高峰/空闲时段估算本轮费用。 */
+export type MessageUsageRecord = MessageUsage & { requestedAt?: number }
+
+export type MessageFeedback = 'like' | 'dislike'
+
 export type AssistantMessage = MessageBranch & {
   id: string
   role: 'assistant'
@@ -81,6 +86,8 @@ export type AssistantMessage = MessageBranch & {
   model: ChatModel | null
   /** 请求时是否开启深度思考 */
   thinking?: boolean
+  /** 请求时的思考强度档位；缺省时续写使用当前设置或服务端默认值。 */
+  reasoningEffort?: string
   /** 请求时是否声明 deepseek_web_search；关闭时仍声明 deepseek_read_url */
   search?: boolean
   /** 本轮请求的系统信息快照；各回答版本独立保存，续写沿用。历史消息中缺省的快照保持为空。 */
@@ -94,6 +101,15 @@ export type AssistantMessage = MessageBranch & {
   stopDetails?: StopDetails
   /** 最近一次请求的用量，续写后更新 */
   usage?: MessageUsage
+  /** 每次请求保存的用量（续写时追加，不覆盖之前请求）；旧消息可能只有 usage。 */
+  usageHistory?: MessageUsageRecord[]
+  /**
+   * 从旧会话分支时继承过来的用量记录条数，只用于避免重复计入本地统计。
+   * 分支里继续生成产生的新请求会追加到 usageHistory 末尾，不受此值影响。
+   */
+  usageInheritedCount?: number
+  /** 本机保存的赞/踩反馈，仅用于界面回显。 */
+  feedback?: MessageFeedback
   error?: {
     /** upload：发送前补传附件失败；compact：发送前自动压缩上下文失败 */
     kind: ApiErrorKind | 'upload' | 'compact'
@@ -146,6 +162,8 @@ export type Session = {
   title: string
   createdAt: number
   updatedAt: number
+  /** 置顶时间；未置顶时缺省。置顶不修改 updatedAt，避免取消置顶后跳到「今天」。 */
+  pinnedAt?: number
   /** 包含所有分支的消息，按创建顺序存储。 */
   messages: Message[]
   /** undefined 表示线性消息列表；null 表示空会话。 */
@@ -157,7 +175,14 @@ export type Session = {
 }
 
 /** 会话列表元数据；消息只在打开会话时加载。 */
-export type SessionSummary = Pick<Session, 'id' | 'title' | 'createdAt' | 'updatedAt'>
+export type SessionSummary = Pick<
+  Session,
+  'id' | 'title' | 'createdAt' | 'updatedAt' | 'pinnedAt'
+>
+
+/** 缺少 pinnedAt 或 pinnedAt 不为正数时视为未置顶。 */
+export const isPinned = (session: { pinnedAt?: number }) =>
+  session.pinnedAt !== undefined && session.pinnedAt > 0
 
 /** 显式提取字段，避免将完整会话的消息带进列表。 */
 export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
@@ -165,6 +190,7 @@ export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
   title: session.title,
   createdAt: session.createdAt,
   updatedAt: session.updatedAt,
+  ...(session.pinnedAt === undefined ? {} : { pinnedAt: session.pinnedAt }),
 })
 
 /** 一次回复请求的消息快照；prefix 仅用于续写已有回答。 */

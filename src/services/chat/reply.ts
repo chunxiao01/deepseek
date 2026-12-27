@@ -10,6 +10,7 @@ import type {
   AssistantMessage,
   FileAttachment,
   Message,
+  MessageUsageRecord,
   ReplyBlock,
   ReplyStatus,
   UserMessage,
@@ -78,8 +79,23 @@ export const applyEvent = (
   const next: AssistantMessage =
     reply.status === 'streaming' ? reply : { ...reply, status: 'streaming' }
   switch (event.type) {
-    case 'message_start':
-      return { ...next, usage: event.message.usage ?? next.usage }
+    case 'message_start': {
+      const usage = event.message.usage
+      if (!usage) {
+        return { ...next, usage: next.usage }
+      }
+      // 续写会产生新的请求；把之前的 usage 留作历史记录，再追加本次请求。
+      const previous: MessageUsageRecord[] = reply.usageHistory?.length
+        ? reply.usageHistory
+        : reply.usage
+          ? [reply.usage]
+          : []
+      return {
+        ...next,
+        usage,
+        usageHistory: [...previous, { ...usage, requestedAt: now }],
+      }
+    }
     case 'content_block_start': {
       blockIndexes.delete(event.index)
       const block = toReplyBlock(event.content_block, now)
@@ -124,13 +140,28 @@ export const applyEvent = (
           : block
       )
     }
-    case 'message_delta':
+    case 'message_delta': {
+      const usage = event.usage ?? next.usage
+      let usageHistory = next.usageHistory
+      if (event.usage) {
+        if (usageHistory?.length) {
+          const last = usageHistory[usageHistory.length - 1]!
+          usageHistory = [
+            ...usageHistory.slice(0, -1),
+            { ...event.usage, requestedAt: last.requestedAt ?? now },
+          ]
+        } else {
+          usageHistory = [{ ...event.usage, requestedAt: now }]
+        }
+      }
       return {
         ...next,
         stopReason: event.delta.stop_reason,
         stopDetails: event.delta.stop_details,
-        usage: event.usage ?? next.usage,
+        usage,
+        ...(usageHistory ? { usageHistory } : {}),
       }
+    }
     default:
       return next
   }

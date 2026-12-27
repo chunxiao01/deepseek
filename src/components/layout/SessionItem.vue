@@ -2,8 +2,13 @@
 import clsx from 'clsx'
 import { computed, ref } from 'vue'
 import { useTranslate } from '@/i18n'
-import { IconEditOutline16, IconEllipsisOutline16, IconTrashOutline16 } from '@/components/base/icons'
-import { renameSession, selectSession } from '@/services/chat'
+import {
+  IconEditOutline16,
+  IconEllipsisOutline16,
+  IconPinOutline16,
+  IconTrashOutline16,
+} from '@/components/base/icons'
+import { isPinned, renameSession, selectSession, setSessionPinned } from '@/services/chat'
 import type { SessionSummary } from '@/services/chat'
 import IconButton from '@/components/base/IconButton.vue'
 import Menu from '@/components/base/Menu.vue'
@@ -22,6 +27,14 @@ const editing = ref(false)
 const displayTitle = computed(() => props.session.title || t('untitledChat'))
 
 const options = computed(() => [
+  {
+    key: 'pin',
+    label: isPinned(props.session)
+      ? t('sessionItemMenuUnpinOption')
+      : t('sessionItemMenuPinOption'),
+    icon: IconPinOutline16,
+    onSelect: () => setSessionPinned(props.session.id, !isPinned(props.session)),
+  },
   {
     key: 'rename',
     label: t('sessionItemMenuRenameOption'),

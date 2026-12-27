@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { sendMessage, type AssistantMessage } from '@/services/chat'
 import { useChatStore } from '@/stores/chat'
 import { useDraftsStore } from '@/stores/drafts'
+import { useSettingsStore } from '@/stores/settings'
 
 const encoder = new TextEncoder()
 
@@ -212,6 +213,63 @@ describe('chat streaming protocol fields', () => {
       expect(reply.blocks[0]).toMatchObject({ type: 'text', text: '已收到' })
       expect(store.streaming).toEqual({})
       expect(store.compacting).toEqual({})
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('stores the selected model and sends the selected reasoning effort only when thinking is enabled', async () => {
+    const settings = useSettingsStore()
+    settings.setModel('deepseek-v4-pro')
+    settings.setReasoningEffort('max')
+    settings.setThinking(true)
+    const chunks = [
+      messageChunk({
+        type: 'message_start',
+        message: {
+          id: 'msg_model_options',
+          type: 'message',
+          role: 'assistant',
+          model: 'deepseek-v4-pro',
+          content: [],
+          usage: {
+            input_tokens: 10,
+            cache_creation_input_tokens: 0,
+            cache_read_input_tokens: 0,
+            output_tokens: 0,
+          },
+        },
+      }),
+      messageChunk({
+        type: 'message_delta',
+        delta: { stop_reason: 'end_turn', stop_sequence: null },
+        usage: {
+          input_tokens: 10,
+          cache_creation_input_tokens: 0,
+          cache_read_input_tokens: 0,
+          output_tokens: 3,
+        },
+      }),
+      messageChunk({ type: 'message_stop' }),
+    ]
+    const fetchMock = vi.fn<typeof fetch>(async () => sse(chunks))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      const store = useChatStore()
+      expect(sendMessage(null)).toBe(true)
+      const id = store.activeId!
+      await waitFor(() => store.streaming[id] === undefined)
+
+      const call = fetchMock.mock.calls[0]
+      expect(call?.[0]).toContain('/anthropic/v1/messages')
+      const body = JSON.parse(String(call?.[1]?.body)) as Record<string, unknown>
+      expect(body.model).toBe('deepseek-v4-pro')
+      expect(body.thinking).toEqual({ type: 'enabled' })
+      expect(body.output_config).toEqual({ effort: 'max' })
+
+      const reply = currentReply(id)
+      expect(reply.model).toBe('deepseek-v4-pro')
+      expect(reply.reasoningEffort).toBe('max')
     } finally {
       vi.unstubAllGlobals()
     }

@@ -1,44 +1,9 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { VitePWA } from 'vite-plugin-pwa'
-
-/**
- * app 构建不再使用 PWA。但旧版 app 注册过的 Service Worker 仍会继续工作，
- * 并把旧版 HTML/JS/CSS 从预缓存里返回，导致更新 APK 后页面一直是旧版本。
- * 在旧地址上发布一个自毁 Service Worker：接管后清缓存、注销自己并刷新页面。
- */
-const legacyServiceWorkerReset = (): Plugin => ({
-  name: 'legacy-service-worker-reset',
-  apply: 'build',
-  generateBundle() {
-    this.emitFile({
-      type: 'asset',
-      fileName: 'sw.js',
-      source: [
-        '// app 构建不使用 PWA，这个文件只负责清理旧版本注册的 Service Worker 和预缓存。',
-        "self.addEventListener('install', () => self.skipWaiting())",
-        "self.addEventListener('activate', (event) => {",
-        '  event.waitUntil((async () => {',
-        '    await self.clients.claim()',
-        '    const keys = await caches.keys()',
-        '    await Promise.all(keys.map((key) => caches.delete(key)))',
-        '    await self.registration.unregister()',
-        "    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })",
-        '    await Promise.all(clients.map((client) => {',
-        '      const url = new URL(client.url)',
-        "      url.searchParams.set('sw-reset', Date.now().toString())",
-        '      return client.navigate(url.href).catch(() => undefined)',
-        '    }))',
-        '  })())',
-        '})',
-        '',
-      ].join('\n'),
-    })
-  },
-})
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -81,10 +46,11 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       vue(),
+      // app 构建只生成静态资源，不启用 PWA，也不再额外生成 sw.js。
       ...(singleFile
         ? [viteSingleFile({ removeViteModuleLoader: true })]
         : appBuild
-          ? [legacyServiceWorkerReset()]
+          ? []
           : [pwa]),
     ],
     resolve: {

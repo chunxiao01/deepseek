@@ -7,6 +7,7 @@ import { useDraftsStore } from '@/stores/drafts'
 import * as db from '@/services/storage/chatDb'
 import type { ChatModel } from '@/services/api/types'
 import {
+  isPinned,
   toSessionSummary,
   type AssistantMessage,
   type Session,
@@ -66,7 +67,15 @@ export const set = (partial: ChatStateUpdate) => {
 }
 
 export const sortSessions = (sessions: SessionSummary[]) =>
-  [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)
+  [...sessions].sort((a, b) => {
+    if (isPinned(a) !== isPinned(b)) {
+      return isPinned(a) ? -1 : 1
+    }
+    if (isPinned(a) && isPinned(b)) {
+      return (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0)
+    }
+    return b.updatedAt - a.updatedAt
+  })
 
 export const getSession = (id: string) => {
   const cache = get().sessionCache
@@ -94,7 +103,10 @@ export const omitKey = <T>(record: Record<string, T>, key: string): Record<strin
 }
 
 export const sameSummary = (a: SessionSummary, b: SessionSummary) =>
-  a.title === b.title && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt
+  a.title === b.title &&
+  a.createdAt === b.createdAt &&
+  a.updatedAt === b.updatedAt &&
+  a.pinnedAt === b.pinnedAt
 
 export const touchSession = (id: string) => runtime.sessionAccess.set(id, ++runtime.accessSequence)
 

@@ -84,7 +84,7 @@ pnpm build:app
 # 输出目录：dist-app/
 ```
 
-- 与默认构建一样是普通多文件产物（非单文件），保留 PWA Service Worker 与 manifest。
+- 普通多文件产物（非单文件），不启用 PWA，也不会生成 `sw.js` 或 Web App Manifest。
 - 该 mode 固定使用 `base: './'`，不读取 `VITE_BASE_PATH`；可放在任意相对目录，也可由 WebView/桌面壳加载。
 - 通过 HTTP(S) 或应用内本地协议加载；不是 `file://` 单文件方案，若需直接双击打开仍应使用 `pnpm build:singlefile`。
 

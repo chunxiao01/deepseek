@@ -341,7 +341,7 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 4px;
+  gap: 0;
   margin-left: auto;
 }
 
@@ -352,7 +352,7 @@
   flex-shrink: 0;
   width: 34px;
   height: 34px;
-  margin-left: 6px;
+  margin-left: 10px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -390,11 +390,4 @@
     font-size: 12px;
   }
 
-  .right {
-    gap: 0;
-  }
-
-  .sendButton {
-    margin-left: 0;
-  }
 }

@@ -66,7 +66,7 @@ export const checkArchiveFormat = async (source: ImportSource): Promise<void> =>
 /**
  * 只解析 ZIP 目录，然后按路径读取选中的会话 JSON 及其附件。
  * 未选中会话的条目既不解析也不读取，因此归档体积不影响导入耗时。
- * 写入导入暂存存储；调用方负责先清空暂存，成功后替换正式数据，失败时清理暂存。
+ * 写入导入暂存存储；调用方负责先清空暂存，成功后合并进正式数据，失败时清理暂存。
  */
 export const importArchive = async (
   source: ImportSource,

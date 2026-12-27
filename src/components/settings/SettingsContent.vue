@@ -26,10 +26,12 @@ import ImportHistory from './ImportHistory.vue'
 import ImportSelectionDialog from './ImportSelectionDialog.vue'
 import LocaleSetting from './LocaleSetting.vue'
 import LocationSetting from './LocationSetting.vue'
+import ModelSettings from './ModelSettings.vue'
 import PartnerSettings from './PartnerSettings.vue'
 import SettingCell from './SettingCell.vue'
 import ThemeSetting from './ThemeSetting.vue'
 import TtsVoiceSetting from './TtsVoiceSetting.vue'
+import UsageSettings from './UsageSettings.vue'
 import styles from './Settings.module.css'
 
 /**
@@ -110,6 +112,12 @@ const handleClose = () => {
       <PartnerSettings v-else-if="section === 'partner'" />
       <template v-else>
         <ApiKeyField :editor="apiKeyEditor" />
+        <div :class="styles.cell">
+          <ModelSettings />
+        </div>
+        <div :class="styles.cell">
+          <UsageSettings />
+        </div>
         <ImportHistory :history-import="historyImport" :disabled="historyBusy" />
         <ExportHistory :disabled="historyBusy" />
         <SettingCell :label="t('deleteAllSessions')" :status="null">

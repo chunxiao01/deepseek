@@ -7,6 +7,7 @@ import { exportHistory } from '@/services/chat'
 import { useChatStore } from '@/stores/chat'
 import { useTranslate } from '@/i18n'
 import { errorStatus, type Status } from '@/utils/settingStatus'
+import { NativeDownloadUnsupportedError, saveBlob } from '@/utils/saveBlob'
 import SettingCell from './SettingCell.vue'
 import styles from './Settings.module.css'
 
@@ -24,14 +25,15 @@ const onExport = async () => {
   status.value = null
   try {
     const { name, blob } = await exportHistory()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = name
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    const result = await saveBlob(blob, name)
+    status.value = result.location
+      ? { key: 'historyExportSaved', params: { location: result.location } }
+      : { key: 'historyExportSuccess' }
   } catch (error) {
-    status.value = errorStatus('historyExportFailed', error)
+    status.value =
+      error instanceof NativeDownloadUnsupportedError
+        ? { key: 'historyExportNativeUnsupported', error: true }
+        : errorStatus('historyExportFailed', error)
   } finally {
     busy.value = false
   }

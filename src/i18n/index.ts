@@ -2,9 +2,13 @@ import { storeToRefs } from 'pinia'
 import { resolvePinia } from '@/stores/pinia'
 import { useSettingsStore } from '@/stores/settings'
 import { en } from './en.js'
+import { enExtra, zhExtra } from './extra.js'
 import { zh } from './zh.js'
 
-export type TranslationKey = keyof typeof zh
+const zhMessages = { ...zh, ...zhExtra }
+const enMessages = { ...en, ...enExtra }
+
+export type TranslationKey = keyof typeof zhMessages
 export type TranslationParams = Record<string, string | number>
 export type TranslationMessage = { key: TranslationKey; params?: TranslationParams }
 /** 带文字链接的提示：link 跟在正文后，在新窗口打开；type 为 error 时前面带错误图标 */
@@ -14,7 +18,7 @@ export type LinkedMessage = TranslationMessage & {
 }
 
 export const isTranslationKey = (key: unknown): key is TranslationKey =>
-  typeof key === 'string' && Object.hasOwn(zh, key)
+  typeof key === 'string' && Object.hasOwn(zhMessages, key)
 
 const createTranslate =
   (messages: Record<TranslationKey, string>) =>
@@ -25,8 +29,8 @@ const createTranslate =
     })
 
 const translators = {
-  'zh-CN': createTranslate(zh),
-  'en-US': createTranslate(en),
+  'zh-CN': createTranslate(zhMessages),
+  'en-US': createTranslate(enMessages),
 }
 
 /** 返回的翻译函数在渲染 / 事件中调用时会读取响应式语言，切换语言即自动更新。 */

@@ -10,6 +10,8 @@ import { useChatStore } from '@/stores/chat'
 import type { Message, Session } from '@/services/chat'
 import { useSearchPanelStore } from '@/stores/searchPanel'
 import { provideScrollToBottom } from '@/composables/useScrollToBottom'
+import { useTranslate } from '@/i18n'
+import { IconChevronDownOutline14 } from '@/components/base/icons'
 import CompactionMessage from './CompactionMessage.vue'
 import MessageRow from './MessageRow.vue'
 import styles from './MessageList.module.css'
@@ -41,6 +43,7 @@ const props = defineProps<{
 }>()
 
 const isMobile = useIsMobile()
+const t = useTranslate()
 // Vue 在更新时先递归处理子节点，移回旧节点的 ref 会被随后清空。这里给两个滚动层各自持有 ref，再按断点取当前节点。
 const outerScrollRef = ref<HTMLDivElement | null>(null)
 const innerScrollRef = ref<HTMLDivElement | null>(null)
@@ -51,6 +54,8 @@ const scrollRef: { readonly current: HTMLDivElement | null } = {
 }
 const contentRef = ref<HTMLDivElement | null>(null)
 const stickyRef = ref(true)
+const scrollingToBottom = ref(false)
+let scrollToBottomFrame = 0
 const scrollTopRef = ref(0)
 const restoreScrollRef = ref<{ messageId: string; top: number } | null>(null)
 const messages = computed(() => getVisibleMessages(props.session))
@@ -119,12 +124,81 @@ const measureVirtualRow = (element: Element | ComponentPublicInstance | null) =>
   }
 }
 
+const showScrollToBottom = computed(() => !stickyRef.value && !scrollingToBottom.value)
+
 const scrollToBottom = () => {
   const el = scrollRef.current
-  if (el && stickyRef.value) {
+  if (el && stickyRef.value && !scrollingToBottom.value) {
     el.scrollTop = el.scrollHeight
     scrollTopRef.value = el.scrollTop
   }
+}
+
+const stopScrollToBottomAnimation = () => {
+  if (scrollToBottomFrame) {
+    cancelAnimationFrame(scrollToBottomFrame)
+    scrollToBottomFrame = 0
+  }
+  scrollingToBottom.value = false
+}
+
+/**
+ * 用浏览器原生平滑滚动从当前阅读位置追到底部：滚动在合成线程上执行，
+ * 不会因流式 Markdown 频繁重绘而掉帧。滚动期间若内容继续增长，会继续追到最新底部。
+ */
+const scrollToBottomSmooth = () => {
+  const el = scrollRef.current
+  if (!el) {
+    return
+  }
+  stopScrollToBottomAnimation()
+  const initialTarget = Math.max(0, el.scrollHeight - el.clientHeight)
+  if (
+    initialTarget - el.scrollTop <= 1 ||
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ) {
+    el.scrollTop = initialTarget
+    scrollTopRef.value = el.scrollTop
+    stickyRef.value = true
+    return
+  }
+  scrollingToBottom.value = true
+  el.scrollTo({ top: initialTarget, behavior: 'smooth' })
+  let lastTop = el.scrollTop
+  let lastMoveAt = performance.now()
+  const tick = (now: number) => {
+    const current = scrollRef.current
+    if (!current || !scrollingToBottom.value) {
+      scrollToBottomFrame = 0
+      return
+    }
+    const target = Math.max(0, current.scrollHeight - current.clientHeight)
+    if (target - current.scrollTop <= 1) {
+      finishScrollToBottom(current)
+      return
+    }
+    if (Math.abs(current.scrollTop - lastTop) >= 0.5) {
+      lastTop = current.scrollTop
+      lastMoveAt = now
+    } else if (now - lastMoveAt >= 80) {
+      // 原生滚动到达的是旧底部；流式内容又增长了，则沿着新目标继续平滑滚动。
+      lastMoveAt = now
+      current.scrollTo({ top: target, behavior: 'smooth' })
+    }
+    scrollToBottomFrame = requestAnimationFrame(tick)
+  }
+  scrollToBottomFrame = requestAnimationFrame(tick)
+}
+
+const finishScrollToBottom = (el: HTMLDivElement) => {
+  if (scrollToBottomFrame) {
+    cancelAnimationFrame(scrollToBottomFrame)
+    scrollToBottomFrame = 0
+  }
+  scrollingToBottom.value = false
+  stickyRef.value = true
+  el.scrollTop = el.scrollHeight
+  scrollTopRef.value = el.scrollTop
 }
 provideScrollToBottom(scrollToBottom)
 watch(
@@ -157,6 +231,7 @@ watch(isMobile, observeResize, { flush: 'post' })
 
 // 切换版本后将选择器留在原位置，避免回答长短变化导致操作区跳出视口。
 const restoreScroll = () => {
+  stopScrollToBottomAnimation()
   const anchor = restoreScrollRef.value
   const scroll = scrollRef.current
   if (anchor && scroll) {
@@ -188,6 +263,7 @@ const selectVersion = (messageId: string, anchorTop: number) => {
 // 跨移动端断点时切换滚动层，并保持输入框及当前阅读位置。
 let removeScrollListener: (() => void) | undefined
 const attachScrollListener = () => {
+  stopScrollToBottomAnimation()
   removeScrollListener?.()
   removeScrollListener = undefined
   const el = scrollRef.current
@@ -200,6 +276,10 @@ const attachScrollListener = () => {
     el.scrollTop = scrollTopRef.value
   }
   const onScroll = () => {
+    if (scrollingToBottom.value) {
+      scrollTopRef.value = el.scrollTop
+      return
+    }
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < STICKY_THRESHOLD
     // 仅在用户向上滚动时停止跟随底部，布局或内容增高时保持跟随状态。
     if (nearBottom) {
@@ -209,8 +289,21 @@ const attachScrollListener = () => {
     }
     scrollTopRef.value = el.scrollTop
   }
+  const onScrollIntent = () => {
+    if (scrollingToBottom.value) {
+      stopScrollToBottomAnimation()
+    }
+  }
   el.addEventListener('scroll', onScroll, { passive: true })
-  removeScrollListener = () => el.removeEventListener('scroll', onScroll)
+  el.addEventListener('wheel', onScrollIntent, { passive: true })
+  el.addEventListener('touchstart', onScrollIntent, { passive: true })
+  el.addEventListener('pointerdown', onScrollIntent)
+  removeScrollListener = () => {
+    el.removeEventListener('scroll', onScroll)
+    el.removeEventListener('wheel', onScrollIntent)
+    el.removeEventListener('touchstart', onScrollIntent)
+    el.removeEventListener('pointerdown', onScrollIntent)
+  }
 }
 onMounted(attachScrollListener)
 watch(isMobile, attachScrollListener, { flush: 'post' })
@@ -220,6 +313,7 @@ onMounted(closePanel)
 watch([sessionId, lastMessageId], closePanel, { flush: 'post' })
 
 onBeforeUnmount(() => {
+  stopScrollToBottomAnimation()
   disconnectObserver?.()
   removeScrollListener?.()
 })
@@ -231,8 +325,10 @@ const retryCompact = () => {
 </script>
 
 <template>
-  <div ref="outerScrollRef" :class="styles.container">
-    <div ref="innerScrollRef" :class="styles.scroll">
+  <div :class="styles.shell">
+    <div :class="styles.scrollArea">
+      <div ref="outerScrollRef" :class="styles.container">
+        <div ref="innerScrollRef" :class="styles.scroll">
       <div
         ref="contentRef"
         :class="shouldVirtualize ? [styles.column, styles.virtualColumn] : styles.column"
@@ -299,7 +395,25 @@ const retryCompact = () => {
             :on-retry="retryCompact"
           />
         </template>
+          </div>
+        </div>
       </div>
+      <Transition
+        :enter-active-class="styles.toBottomEnterActive"
+        :leave-active-class="styles.toBottomLeaveActive"
+        :enter-from-class="styles.toBottomEnterFrom"
+        :leave-to-class="styles.toBottomLeaveTo"
+      >
+        <button
+          v-if="showScrollToBottom"
+          type="button"
+          :class="styles.toBottom"
+          :aria-label="t('scrollToBottom')"
+          @click="scrollToBottomSmooth"
+        >
+          <IconChevronDownOutline14 />
+        </button>
+      </Transition>
     </div>
     <slot name="footer" />
   </div>

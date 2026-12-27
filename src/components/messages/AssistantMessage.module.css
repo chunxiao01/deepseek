@@ -105,6 +105,10 @@
   gap: 10px;
   opacity: 0;
   transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  .actionActive {
+    color: var(--dsw-alias-brand-primary);
+  }
 }
 
 @media (hover: none) {

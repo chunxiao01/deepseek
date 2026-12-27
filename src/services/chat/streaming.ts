@@ -349,6 +349,7 @@ export const streamReply = async (
         )
         const settings = settingsStore()
         const session = getSession(sessionId)
+        const reasoningEffort = initial.reasoningEffort ?? settings.reasoningEffort
         const events = streamMessage(
           settings.apiKey ?? '',
           {
@@ -356,6 +357,9 @@ export const streamReply = async (
             system: buildSystemPrompt(compaction?.summary, session?.partner),
             messages,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+            ...(initial.thinking && reasoningEffort
+              ? { output_config: { effort: reasoningEffort } }
+              : {}),
             ...(settings.safetyCheck ? { safety_check: SAFETY_CHECK } : {}),
             tools: serverTools(initial.search ?? false),
             ...(runtime.titleRequests.has(controller) ? { title: { enabled: true } } : {}),

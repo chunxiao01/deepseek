@@ -68,7 +68,7 @@ const runCompaction = async ({
     const settings = settingsStore()
     const summary = await requestCompaction({
       apiKey: settings.apiKey ?? '',
-      model: MODEL,
+      model: settings.model || MODEL,
       // 与正式请求一致的 system、消息与工具声明，命中 provider 的前缀缓存。
       system: buildSystemPrompt(previousSummary, getSession(sessionId)?.partner),
       messages: buildCompactionMessages(history, { upToId: plan.upToId, previousUpToId }),

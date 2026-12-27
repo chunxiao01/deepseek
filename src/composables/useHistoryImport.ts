@@ -3,7 +3,7 @@ import { importHistory, inspectHistory } from '@/services/chat'
 import type { ArchiveInspection, ImportSource } from '@/services/chat'
 import { errorStatus, type Status } from '@/utils/settingStatus'
 
-/** 选文件后只读目录与索引出勾选列表；确认后按选中会话覆盖导入，任何错误都提示导入失败。 */
+/** 选文件后只读目录与索引出勾选列表；确认后按选中会话合并导入，任何错误都提示导入失败。 */
 export const useHistoryImport = () => {
   const file = ref<ImportSource | null>(null)
   const inspection = ref<ArchiveInspection | null>(null)
@@ -78,16 +78,25 @@ export const useHistoryImport = () => {
     progress.value = { processed: 0 }
     status.value = null
     try {
-      const count = await importHistory(source, {
+      const { imported, skipped } = await importHistory(source, {
         sessionIds,
         onProgress: (processed, total) => {
           progress.value = { processed, total }
         },
       })
       file.value = null
-      status.value = {
-        key: count === 1 ? 'historyImportedOne' : 'historyImported',
-        params: { count },
+      if (imported === 0 && skipped > 0) {
+        status.value = { key: 'historyImportAllSkipped', params: { skipped } }
+      } else if (skipped > 0) {
+        status.value = {
+          key: 'historyImportedWithSkipped',
+          params: { count: imported, skipped },
+        }
+      } else {
+        status.value = {
+          key: imported === 1 ? 'historyImportedOne' : 'historyImported',
+          params: { count: imported },
+        }
       }
     } catch (error) {
       file.value = null

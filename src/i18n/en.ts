@@ -1,7 +1,7 @@
 import type { zh } from './zh.js'
 
 export const en = {
-  welcomeMessageChat250808: 'How can I help you?',
+  welcomeMessageChat250808: 'Hi, what would you like to talk about?',
   partnerNone: 'Without a partner the default system prompt is used',
   partnerDefaultPrompt: 'Default prompt: {prompt}',
   partnerAdd: 'Add partner',
@@ -30,6 +30,11 @@ export const en = {
   sessionSaveFailed:
     'Chats or attachments have not been saved locally. Retry before closing this page.',
   sessionDeleteFailed: 'Unable to delete this chat. Please try again.',
+  searchSessions: 'Search chats',
+  searchSessionsPlaceholder: 'Search chat titles and content',
+  searchSessionsEmpty: 'No matching chats',
+  searchSessionsNoHistory: 'No chats yet, start a new one',
+  searchSessionsLoading: 'Loading chats…',
   settings: 'Settings',
   appName: 'DeepSeek',
   deleteSessionModalContentTitle: 'Delete chat?',
@@ -37,9 +42,12 @@ export const en = {
     'This chat and its uploaded files will be permanently deleted and cannot be recovered. Delete this chat?',
   cancel: 'Cancel',
   delete: 'Delete',
+  sessionItemMenuPinOption: 'Pin to top',
+  sessionItemMenuUnpinOption: 'Unpin',
   sessionItemMenuRenameOption: 'Rename',
   more: 'More',
   close: 'Close',
+  sessionHistoryTimelineLabelPinned: 'Pinned',
   sessionHistoryTimelineLabelToday: 'Today',
   sessionHistoryTimelineLabelYesterday: 'Yesterday',
   sessionHistoryTimelineLabel7days: '7 Days',
@@ -167,7 +175,7 @@ export const en = {
   historyImportSelectTitle: 'Choose chats to import',
   historyImportSelectAll: 'Select all',
   historyImportSelectionHint:
-    'Importing replaces all local chats and attachments with the selected chats. Unselected chats are not written.',
+    'Importing merges the selected chats into your local chats without removing existing chats or attachments. Unselected chats are not written.',
   historyImportSelectedCount: 'Import {count} chats',
   historyImportItemMeta: '{messages} messages · {size}',
   historyImportEmpty: 'No importable chats in this archive',
@@ -177,12 +185,17 @@ export const en = {
   historyImportSearchPlaceholder: 'Search chat titles',
   historyImportSearchEmpty: 'No matching chats',
   historyImportDescription:
-    'Importing chat history replaces all local chats and attachments. Supports ZIP files exported from DeepSeek.',
-  historyImportedOne: 'Imported 1 chat',
-  historyImported: 'Imported {count} chats',
+    'Importing chat history merges it into your existing chats and keeps existing content. Supports ZIP files exported from DeepSeek.',
+  historyImportedOne: 'Merged 1 chat',
+  historyImported: 'Merged {count} chats',
+  historyImportedWithSkipped: 'Merged {count} chats, skipped {skipped} duplicates',
+  historyImportAllSkipped: 'No new chats imported, skipped {skipped} duplicates',
   historyImportFailed:
     'File import failed. The file format may be invalid, or the ZIP file may use an older chat export format. Please export your chat history from DeepSeek again and retry the import.',
   historyExportFailed: 'Export failed: {message}',
+  historyExportSuccess: 'Export ready. Download started.',
+  historyExportSaved: 'Saved to {location}',
+  historyExportNativeUnsupported: 'This version of the app cannot save files directly. Please update the app or export from a browser.',
   exportAllLabel: 'Export all chats',
   historyExportDescription:
     'Includes all chat history and locally stored images. Other attachments retain file details only. Your API Key is not included.',
