@@ -1,9 +1,14 @@
 .message {
   position: relative;
 
-  &:hover .actions,
   &:focus-within .actions {
     opacity: 1;
+  }
+
+  @media (hover: hover) {
+    &:hover .actions {
+      opacity: 1;
+    }
   }
 
   :global(.ds-assistant-message-main-content) {
@@ -76,8 +81,10 @@
   text-decoration: none;
   cursor: pointer;
 
-  &:hover {
-    text-decoration: underline;
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
   }
 }
 
@@ -98,6 +105,12 @@
   gap: 10px;
   opacity: 0;
   transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+@media (hover: none) {
+  .actions {
+    opacity: 1;
+  }
 }
 
 .alwaysShow {
@@ -131,9 +144,15 @@
     margin-left: 6px;
   }
 
-  &:hover,
   &.summaryActive {
     background-color: var(--dsw-alias-interactive-bg-hover);
     --search-row-site-logo-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+      --search-row-site-logo-color: var(--dsw-alias-interactive-bg-hover);
+    }
   }
 }

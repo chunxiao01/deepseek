@@ -28,8 +28,10 @@
   cursor: pointer;
   user-select: none;
 
-  &:hover {
-    background-color: var(--dsw-alias-interactive-bg-hover);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+    }
   }
 }
 
@@ -41,7 +43,9 @@
 .danger {
   color: var(--dsw-alias-state-error-primary);
 
-  &:hover {
-    background-color: var(--dsw-alias-interactive-bg-hover-danger);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover-danger);
+    }
   }
 }

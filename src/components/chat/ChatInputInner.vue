@@ -3,11 +3,9 @@ import clsx from 'clsx'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import {
-  IconGlobeLanguageOutline14,
   IconPaperclipOutline16,
   IconSendOutline16,
   IconStopFill16,
-  IconThinkOutline14,
 } from '@/components/base/icons'
 import { useSettingsStore } from '@/stores/settings'
 import { useIsMobile } from '@/composables/useViewport'
@@ -31,6 +29,8 @@ import DraftAttachments from './DraftAttachments.vue'
 import { useVoiceInput } from '@/composables/useVoiceInput'
 import VoiceButton from './VoiceButton.vue'
 import Spectrum from './Spectrum.vue'
+import ToggleSearchIcon from './ToggleSearchIcon.vue'
+import ToggleThinkIcon from './ToggleThinkIcon.vue'
 import { useTranslate } from '@/i18n'
 import styles from './ChatInput.module.css'
 
@@ -297,9 +297,10 @@ const onFileInputChange = (event: Event) => {
             :class="clsx(styles.toggle, thinking && styles.selected)"
             :aria-label="t('thinkingSwitch')"
             :aria-pressed="thinking"
+            @mousedown.prevent
             @click="settingsStore.setThinking(!thinking)"
           >
-            <IconThinkOutline14 />
+            <span :class="styles.toggleIcon"><ToggleThinkIcon :active="thinking" /></span>
             <span :class="styles.toggleLabel">{{ t('thinkingSwitch') }}</span>
           </button>
         </Tooltip>
@@ -309,9 +310,10 @@ const onFileInputChange = (event: Event) => {
             :class="clsx(styles.toggle, search && styles.selected)"
             :aria-label="t('search')"
             :aria-pressed="search"
+            @mousedown.prevent
             @click="settingsStore.setSearch(!search)"
           >
-            <IconGlobeLanguageOutline14 />
+            <span :class="styles.toggleIcon"><ToggleSearchIcon :active="search" /></span>
             <span :class="styles.toggleLabel">{{ t('search') }}</span>
           </button>
         </Tooltip>

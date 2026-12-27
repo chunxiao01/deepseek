@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { ApiKeyEditor } from '@/composables/useApiKeyEditor'
 import { useIsMobile } from '@/composables/useViewport'
 import { useTranslate } from '@/i18n'
@@ -14,6 +14,24 @@ const t = useTranslate()
 const isMobile = useIsMobile()
 const { apiKey, editing, setEditing, form, showInput } = props.editor
 const { value: formValue, setValue, verifying, error, submit } = form
+const inputRef = ref<HTMLInputElement | null>(null)
+
+/** 缺少 API Key 打开设置、或点击编辑时，直接聚焦输入框并显示焦点边框。 */
+const focusInput = () => {
+  if (!showInput.value) {
+    return
+  }
+  void nextTick(() => {
+    inputRef.value?.focus({ preventScroll: true })
+  })
+}
+
+onMounted(focusInput)
+watch(showInput, (visible) => {
+  if (visible) {
+    focusInput()
+  }
+})
 
 const mask = computed(() => (apiKey.value ? '*'.repeat(apiKey.value.length) : ''))
 
@@ -50,6 +68,7 @@ const onBlur = () => {
       </div>
       <div v-else :class="styles.apiKeyInput">
         <input
+          ref="inputRef"
           type="password"
           :placeholder="t('apiKeyPlaceholder')"
           autocomplete="off"

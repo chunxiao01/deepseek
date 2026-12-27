@@ -20,6 +20,12 @@ const t = useTranslate()
 const inputRef = ref<HTMLInputElement | null>(null)
 const folderRef = ref<HTMLInputElement | null>(null)
 const { progress, busy, status, select } = props.historyImport
+// Android WebView（含 Capacitor 原生环境）不支持 <input webkitdirectory> 选目录。
+const capacitor = (
+  window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }
+).Capacitor
+const showFolderImport =
+  !/\bAndroid\b/i.test(navigator.userAgent) && capacitor?.isNativePlatform?.() !== true
 
 const progressInfo = computed(() => {
   const active = progress.value
@@ -95,6 +101,7 @@ const onFolderChange = (event: Event) => {
           </template>
         </Button>
         <Button
+          v-if="showFolderImport"
           variant="outlined"
           size="m"
           :class="styles.cellButton"
@@ -113,6 +120,7 @@ const onFolderChange = (event: Event) => {
         @change="onZipChange"
       />
       <input
+        v-if="showFolderImport"
         ref="folderRef"
         type="file"
         multiple

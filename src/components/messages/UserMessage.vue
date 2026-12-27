@@ -38,6 +38,9 @@ const isMobile = useIsMobile()
 const canSend = computed(
   () => !props.busy && (draft.value.trim() !== '' || props.message.files.length > 0)
 )
+const hasDocumentFiles = computed(() =>
+  props.message.files.some((file) => !isImage(getFileViewType(file.name))),
+)
 
 watch(
   [editing, draft],
@@ -106,8 +109,7 @@ const retryMessageUpload = () => {
       :class="
         clsx(
           styles.files,
-          message.files.some((file) => !isImage(getFileViewType(file.name))) &&
-            styles.filesWithDocuments
+          hasDocumentFiles && styles.filesWithDocuments
         )
       "
     >
@@ -116,6 +118,7 @@ const retryMessageUpload = () => {
         :key="file.id"
         :file="file"
         :on-retry="retryUploadId ? retryMessageUpload : null"
+        :compact="hasDocumentFiles"
       />
     </div>
     <template v-if="editing">

@@ -10,8 +10,10 @@ import {
   Fragment,
   Text,
   isVNode,
+  nextTick,
   onBeforeUnmount,
   onMounted,
+  ref,
   useAttrs,
   useId,
   useSlots,
@@ -62,15 +64,75 @@ const attrs = useAttrs()
 const slots = useSlots()
 const t = useTranslate()
 const titleId = useId()
+const dialogRef = ref<HTMLDivElement | null>(null)
 
 const token = {}
 let cleanup: (() => void) | undefined
+let previousFocus: HTMLElement | null = null
+
+const focusableSelector = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',')
+
+const getFocusable = (): HTMLElement[] => {
+  const dialog = dialogRef.value
+  if (!dialog) {
+    return []
+  }
+  return Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+    (element) => element.getClientRects().length > 0
+  )
+}
 
 onMounted(() => {
+  previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   openModals.push(token)
+  void nextTick(() => {
+    const dialog = dialogRef.value
+    if (!dialog || dialog.contains(document.activeElement)) {
+      return
+    }
+    const target = getFocusable()[0] ?? dialog
+    target.focus({ preventScroll: true })
+  })
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'Escape' && openModals.at(-1) === token) {
+    if (openModals.at(-1) !== token) {
+      return
+    }
+    if (event.key === 'Escape') {
       props.onClose()
+      return
+    }
+    if (event.key !== 'Tab') {
+      return
+    }
+    const dialog = dialogRef.value
+    if (!dialog) {
+      return
+    }
+    const focusable = getFocusable()
+    if (focusable.length === 0) {
+      event.preventDefault()
+      dialog.focus({ preventScroll: true })
+      return
+    }
+    const active = document.activeElement
+    if (!(active instanceof HTMLElement) || !dialog.contains(active)) {
+      event.preventDefault()
+      ;(event.shiftKey ? focusable.at(-1) : focusable[0])?.focus()
+      return
+    }
+    if (!event.shiftKey && active === focusable.at(-1)) {
+      event.preventDefault()
+      focusable[0]?.focus()
+    } else if (event.shiftKey && active === focusable[0]) {
+      event.preventDefault()
+      focusable.at(-1)?.focus()
     }
   }
   document.addEventListener('keydown', onKeyDown)
@@ -80,6 +142,10 @@ onMounted(() => {
       openModals.splice(index, 1)
     }
     document.removeEventListener('keydown', onKeyDown)
+    if (previousFocus?.isConnected) {
+      previousFocus.focus({ preventScroll: true })
+    }
+    previousFocus = null
   }
 })
 onBeforeUnmount(() => cleanup?.())
@@ -101,10 +167,12 @@ const contentClass = () =>
       @mousedown="onOverlayMousedown"
     >
       <div
+        ref="dialogRef"
         :class="contentClass()"
         role="dialog"
         aria-modal="true"
         :aria-labelledby="titleId"
+        tabindex="-1"
       >
         <div :class="styles.header">
           <div

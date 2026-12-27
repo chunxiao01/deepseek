@@ -6,8 +6,9 @@ import Button from '@/components/base/Button.vue'
 import Modal from '@/components/base/Modal.vue'
 import {
   IconDataOutline16,
+  IconChatOutline16,
+  IconPartnerOutline16,
   IconSettingsOutline16,
-  IconThinkOutline16,
 } from '@/components/base/icons'
 import { useApiKeyEditor } from '@/composables/useApiKeyEditor'
 import { useHistoryDelete } from '@/composables/useHistoryDelete'
@@ -62,9 +63,9 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: Component
   {
     value: 'chat',
     label: 'settingDialogAsideChatOptionLabel',
-    icon: IconThinkOutline16,
+    icon: IconChatOutline16,
   },
-  { value: 'partner', label: 'settingDialogAsidePartnerOptionLabel', icon: IconThinkOutline16 },
+  { value: 'partner', label: 'settingDialogAsidePartnerOptionLabel', icon: IconPartnerOutline16 },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: IconDataOutline16 },
 ]
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useTranslate } from '@/i18n'
 import Button from '@/components/base/Button.vue'
@@ -18,6 +19,7 @@ const t = useTranslate()
 const settingsStore = useSettingsStore()
 const { safetyCheck, autoCompact, contextLimit, compactThreshold, compactRetainPercent } =
   storeToRefs(settingsStore)
+const compactThresholdMin = computed(() => settingsStore.compactRetainTokens() + 1)
 </script>
 
 <template>
@@ -46,7 +48,7 @@ const { safetyCheck, autoCompact, contextLimit, compactThreshold, compactRetainP
     :label="t('settingsCompactThreshold')"
     :description="t('settingsCompactThresholdDescription')"
     :value="compactThreshold"
-    :min="1"
+    :min="compactThresholdMin"
     :max="contextLimit - 1"
     :step="1000"
     :on-change="settingsStore.setCompactThreshold"
@@ -58,6 +60,8 @@ const { safetyCheck, autoCompact, contextLimit, compactThreshold, compactRetainP
     :min="MIN_COMPACT_RETAIN_PERCENT"
     :max="MAX_COMPACT_RETAIN_PERCENT"
     :step="1"
+    unit="%"
+    compact
     :on-change="settingsStore.setCompactRetainPercent"
   />
   <div :class="styles.contextActions">

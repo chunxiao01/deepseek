@@ -131,19 +131,19 @@ const initialContextLimit = readNumber(
     MAX_CONTEXT_LIMIT
 )
 
-/** 阈值必须严格小于上限，避免压缩请求本身超出上下文。 */
-const initialCompactThreshold = readNumber(
-    KEYS.compactThreshold,
-    DEFAULT_COMPACT_THRESHOLD,
-    1,
-    initialContextLimit - 1
-)
-
 const initialCompactRetainPercent = readNumber(
     KEYS.compactRetainPercent,
     DEFAULT_COMPACT_RETAIN_PERCENT,
     MIN_COMPACT_RETAIN_PERCENT,
     MAX_COMPACT_RETAIN_PERCENT
+)
+
+/** 阈值必须大于压缩后保留预算且严格小于上限，否则到阈值时可能没有可压缩的轮次。 */
+const initialCompactThreshold = readNumber(
+    KEYS.compactThreshold,
+    DEFAULT_COMPACT_THRESHOLD,
+    Math.max(1, Math.round((initialContextLimit * initialCompactRetainPercent) / 100) + 1),
+    initialContextLimit - 1
 )
 
 /**
@@ -236,7 +236,14 @@ export const useSettingsStore = defineStore('settings', () => {
     /** 调整上限时同步收敛阈值，保证阈值始终小于上限。 */
     function setContextLimit(value: number) {
         const nextContextLimit = clampNumber(value, MIN_CONTEXT_LIMIT, MAX_CONTEXT_LIMIT)
-        const nextThreshold = Math.min(compactThreshold.value, nextContextLimit - 1)
+        const nextRetainTokens = Math.max(
+            1,
+            Math.round((nextContextLimit * compactRetainPercent.value) / 100)
+        )
+        const nextThreshold = Math.max(
+            Math.min(compactThreshold.value, nextContextLimit - 1),
+            Math.min(nextRetainTokens + 1, nextContextLimit - 1)
+        )
 
         write(KEYS.contextLimit, String(nextContextLimit))
         if (nextThreshold !== compactThreshold.value) {
@@ -248,7 +255,11 @@ export const useSettingsStore = defineStore('settings', () => {
     }
 
     function setCompactThreshold(value: number) {
-        const nextThreshold = clampNumber(value, 1, contextLimit.value - 1)
+        const nextThreshold = clampNumber(
+            value,
+            Math.min(compactRetainTokens() + 1, contextLimit.value - 1),
+            contextLimit.value - 1
+        )
         write(KEYS.compactThreshold, String(nextThreshold))
         compactThreshold.value = nextThreshold
     }
@@ -259,8 +270,20 @@ export const useSettingsStore = defineStore('settings', () => {
             MIN_COMPACT_RETAIN_PERCENT,
             MAX_COMPACT_RETAIN_PERCENT
         )
+        const nextRetainTokens = Math.max(
+            1,
+            Math.round((contextLimit.value * nextPercent) / 100)
+        )
+        const nextThreshold = Math.max(
+            compactThreshold.value,
+            Math.min(nextRetainTokens + 1, contextLimit.value - 1)
+        )
         write(KEYS.compactRetainPercent, String(nextPercent))
+        if (nextThreshold !== compactThreshold.value) {
+            write(KEYS.compactThreshold, String(nextThreshold))
+        }
         compactRetainPercent.value = nextPercent
+        compactThreshold.value = nextThreshold
     }
 
     /** 压缩时原样保留的尾部 token 预算：按上下文上限的占比折算。 */

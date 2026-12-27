@@ -64,12 +64,9 @@
   h6 + ol {
     margin-top: 8px;
   }
-  h4:has(+ ul),
-  h5:has(+ ul),
-  h6:has(+ ul),
-  h4:has(+ ol),
-  h5:has(+ ol),
-  h6:has(+ ol) {
+  h4.ds-markdown-followed-by-list,
+  h5.ds-markdown-followed-by-list,
+  h6.ds-markdown-followed-by-list {
     margin-bottom: 8px;
   }
 }
@@ -85,10 +82,16 @@
   border-bottom: 2px solid rgba(255 255 255 / 0);
   margin-left: -3px;
   margin-right: -3px;
-  &:hover,
   :focus {
     outline: none;
     text-decoration: underline var(--dsw-alias-brand-text);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      outline: none;
+      text-decoration: underline var(--dsw-alias-brand-text);
+    }
   }
 }
 
@@ -302,8 +305,10 @@
   }
 }
 
-.ds-markdown-cite:hover {
-  background: var(--dsw-alias-markdown-citation);
+@media (hover: hover) {
+  .ds-markdown-cite:hover {
+    background: var(--dsw-alias-markdown-citation);
+  }
 }
 
 .ds-markdown .md-code-block {

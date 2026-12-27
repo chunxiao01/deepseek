@@ -25,7 +25,6 @@
 
 .imageThumb {
   position: relative;
-  container-type: inline-size;
 }
 
 button.image {
@@ -64,8 +63,10 @@ button.image {
   background-color: rgba(0, 0, 0, 0.4);
   transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
 
-  button:hover > & {
-    background-color: rgba(0, 0, 0, 0.5);
+  @media (hover: hover) {
+    button:hover > & {
+      background-color: rgba(0, 0, 0, 0.5);
+    }
   }
 }
 
@@ -91,11 +92,9 @@ button.image {
   pointer-events: none;
 }
 
-/* 比缩略图最小尺寸还窄时放不下文案，只保留状态 */
-@container (max-width: 63px) {
-  .reason {
-    display: none;
-  }
+/* 64px 紧凑缩略图放不下文案，只保留状态（兼容不支持 @container 的 Chromium 99）。 */
+.compact .reason {
+  display: none;
 }
 
 .spinner {

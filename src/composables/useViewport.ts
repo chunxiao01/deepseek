@@ -11,10 +11,22 @@ import {
 /** 窄于 768px 按移动端布局 */
 const query = window.matchMedia('not all and (min-width: 768px)')
 
-const isMobile = ref(query.matches)
-query.addEventListener('change', () => {
-  isMobile.value = query.matches
-})
+/**
+ * WebView 冷启动时模块可能先于 viewport 生效，此时 matchMedia 会按宽视口返回 false，
+ * 导致首帧先渲染桌面侧栏（DeepSeek logo）再切到移动端。screen.width 不依赖布局视口，
+ * 用它作为初值兜底，并在首帧及视口变化时继续同步。
+ */
+const detectMobile = () => query.matches || window.screen.width < 768
+const isMobile = ref(detectMobile())
+
+const syncIsMobile = () => {
+  isMobile.value = detectMobile()
+}
+
+query.addEventListener('change', syncIsMobile)
+window.addEventListener('resize', syncIsMobile)
+window.addEventListener('orientationchange', syncIsMobile)
+window.requestAnimationFrame(syncIsMobile)
 
 export const useIsMobile = (): Readonly<Ref<boolean>> => isMobile
 

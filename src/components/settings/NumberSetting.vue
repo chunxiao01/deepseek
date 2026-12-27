@@ -12,6 +12,10 @@ const props = defineProps<{
   min: number
   max: number
   step: number
+  /** 输入框右侧单位，默认 token */
+  unit?: string
+  /** 紧凑宽度：用于只需 2 位数字的百分比设置 */
+  compact?: boolean
   onChange: (value: number) => void
 }>()
 
@@ -51,7 +55,7 @@ const onKeydown = (event: KeyboardEvent) => {
 <template>
   <SettingCell :label="label" :description="description" :status="null">
     <template #action>
-      <div :class="styles.numberField">
+      <div :class="[styles.numberField, props.compact && styles.numberFieldCompact]">
         <input
           :class="styles.numberInput"
           type="number"
@@ -65,7 +69,7 @@ const onKeydown = (event: KeyboardEvent) => {
           @blur="commit"
           @keydown="onKeydown"
         />
-        <span :class="styles.unit">{{ t('settingsTokenUnit') }}</span>
+        <span :class="styles.unit">{{ unit ?? t('settingsTokenUnit') }}</span>
       </div>
     </template>
   </SettingCell>

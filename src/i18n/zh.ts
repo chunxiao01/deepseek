@@ -4,6 +4,7 @@ export const zh = {
   partnerDefaultPrompt: '默认提示词：{prompt}',
   partnerAdd: '添加搭档',
   partnerEmpty: '还没有搭档，点击下方按钮添加',
+  partnerScopeHint: '切换搭档只对新建对话生效，已有对话保留创建时的搭档设置。',
   partnerName: '名称',
   partnerNamePlaceholder: '例如：代码搭档',
   partnerSystemPrompt: '系统提示词',
@@ -116,11 +117,12 @@ export const zh = {
   settingsAutoCompact: '自动压缩上下文',
   settingsAutoCompactDescription: '发送前估算上下文占用，达到阈值时先压缩较早的对话再请求。',
   settingsContextLimit: '上下文上限',
-  settingsContextLimitDescription: '单位 token，默认 1,000,000；用于计算占用比例并约束触发阈值。',
+  settingsContextLimitDescription:
+    '单位 token，默认 1,000,000；用于计算保留预算并约束触发阈值，不是服务端硬限制。',
   settingsCompactThreshold: '触发阈值',
   settingsCompactThresholdDescription:
-    '单位 token，默认 900,000；必须小于上下文上限，达到后触发压缩。',
-  settingsCompactRetainPercent: '压缩后保留比例（%）',
+    '单位 token，默认 900,000；必须大于压缩后保留预算且小于上下文上限，达到后触发压缩。',
+  settingsCompactRetainPercent: '压缩后保留比例',
   settingsCompactRetainPercentDescription:
     '按上下文上限的比例折算成 token 预算，摘要之外原样保留这段时间的对话。比例越大保留越多、压缩得越少，默认 16%。',
   settingsTokenUnit: 'token',

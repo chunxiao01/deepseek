@@ -49,9 +49,14 @@
     flex-shrink: 0;
   }
 
-  &:hover,
   &.navItemActive {
     background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+    }
   }
 
   &:focus-visible {
@@ -242,9 +247,14 @@
   outline: none;
   transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
 
-  &:hover,
   &.themeOptionSelected {
     background-color: var(--dsw-specific-selector);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-specific-selector);
+    }
   }
 
   &:focus-visible {
@@ -326,13 +336,18 @@
 }
 
 .numberField {
+  --number-input-width: 132px;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
+.numberField.numberFieldCompact {
+  --number-input-width: 72px;
+}
+
 .numberInput {
-  width: 132px;
+  width: var(--number-input-width);
   box-sizing: border-box;
   height: var(--ds-control-height-m);
   padding: 0 10px;
@@ -434,6 +449,18 @@
     padding-right: 8px;
   }
 
+  .numberField {
+    gap: 6px;
+  }
+
+  .numberField {
+    --number-input-width: 112px;
+  }
+
+  .numberField.numberFieldCompact {
+    --number-input-width: 64px;
+  }
+
   .cellButton {
     flex-shrink: 0;
     min-height: 44px;
@@ -466,10 +493,17 @@
   .apiKeyInput {
     height: 52px;
     padding: 0 12px 0 16px;
-    border: none;
     border-radius: 40px;
     background-color: var(--dsw-specific-login-input);
     font-size: 16px;
+  }
+
+  .apiKeySaved {
+    border: none;
+  }
+
+  .apiKeyInput {
+    border-color: transparent;
   }
 
   .apiKeySaved svg {
@@ -505,6 +539,7 @@
 }
 
 .deleteConfirm {
+  max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
 }
@@ -573,6 +608,7 @@
   flex-direction: column;
   gap: 2px;
   box-sizing: border-box;
+  max-height: min(46vh, 360px);
   max-height: min(46dvh, 360px);
   margin: 0;
   padding: 0;
@@ -587,8 +623,10 @@
   padding: 8px 10px;
   border-radius: 10px;
 
-  &:hover {
-    background-color: var(--dsw-alias-interactive-bg-hover);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+    }
   }
 }
 

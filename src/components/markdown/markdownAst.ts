@@ -123,6 +123,8 @@ const renderBlockContent = (
   loading: boolean,
 ): VNodeChild[] =>
   nodes.map((node, index) => {
+    // Chromium 99 不支持 CSS :has()，直接按 AST 的后一个节点添加标记类。
+    const followedByList = nodes[index + 1]?.type === 'list'
     switch (node.type) {
       case 'math':
         return h(MathBlock, { key: index, value: node.value })
@@ -135,11 +137,23 @@ const renderBlockContent = (
       case 'heading':
         return node.children.length === 0
           ? null
-          : h(`h${node.depth}`, { key: index }, renderPhrasingContent(node.children))
+          : h(
+              `h${node.depth}`,
+              {
+                key: index,
+                class: followedByList ? 'ds-markdown-followed-by-list' : undefined,
+              },
+              renderPhrasingContent(node.children),
+            )
       case 'paragraph':
         return h(
           'p',
-          { key: index, class: 'ds-markdown-paragraph' },
+          {
+            key: index,
+            class: followedByList
+              ? 'ds-markdown-paragraph ds-markdown-followed-by-list'
+              : 'ds-markdown-paragraph',
+          },
           renderPhrasingContent(node.children),
         )
       case 'code':

@@ -20,6 +20,8 @@ const props = defineProps<{
   file: FileAttachment
   /** 本条消息补传失败且可重试时提供 */
   onRetry: (() => void) | null
+  /** 同一消息中混排了文档时，图片缩略图为 64px 紧凑尺寸 */
+  compact?: boolean
 }>()
 
 const t = useTranslate()
@@ -55,7 +57,7 @@ const retryLabel = computed(() =>
     <!-- 上传中：本地原件已在 IndexedDB，先垫在蒙层下显示，避免只有一块灰色占位 -->
     <div
       v-if="uploading"
-      :class="[styles.image, styles.imageThumb]"
+      :class="[styles.image, styles.imageThumb, props.compact && styles.compact]"
       :title="props.file.name"
     >
       <template v-if="url">
@@ -70,7 +72,7 @@ const retryLabel = computed(() =>
     <!-- 上传失败不可重试：保留缩略图，底部渐变显示原因 -->
     <div
       v-else-if="failed && !retry"
-      :class="[styles.image, styles.imageThumb]"
+      :class="[styles.image, styles.imageThumb, props.compact && styles.compact]"
       :title="errorText"
       :aria-label="errorText"
     >
@@ -91,7 +93,12 @@ const retryLabel = computed(() =>
     <Tooltip v-else-if="failed && retry" :content="retryLabel">
       <button
         type="button"
-        :class="[styles.image, styles.imageThumb, styles.retryImage]"
+        :class="[
+          styles.image,
+          styles.imageThumb,
+          styles.retryImage,
+          props.compact && styles.compact,
+        ]"
         :aria-label="retryLabel"
         @click="retry ?? undefined"
       >
@@ -112,7 +119,7 @@ const retryLabel = computed(() =>
     <!-- 正常态：链接到原件 -->
     <a
       v-else-if="link"
-      :class="[styles.image, styles.imageThumb]"
+      :class="[styles.image, styles.imageThumb, props.compact && styles.compact]"
       v-bind="link"
       :title="props.file.name"
     >

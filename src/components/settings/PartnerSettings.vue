@@ -36,6 +36,7 @@ const onGreetingInput = (id: string, event: Event) => {
       <div :class="styles.description">
         {{ t('partnerDefaultPrompt', { prompt: DEFAULT_SYSTEM_PROMPT }) }}
       </div>
+      <div :class="styles.description">{{ t('partnerScopeHint') }}</div>
     </div>
     <Button
       :variant="activeId === null ? 'primary' : 'outlined'"

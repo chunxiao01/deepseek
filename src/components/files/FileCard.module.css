@@ -18,7 +18,15 @@
     inset: 0;
   }
 
-  &:hover .remove {
+  @media (hover: hover) {
+    &:hover .remove {
+      opacity: 1;
+    }
+  }
+}
+
+@media (hover: none) {
+  .card .remove {
     opacity: 1;
   }
 }
@@ -26,8 +34,10 @@
 .clickable {
   cursor: pointer;
 
-  &:hover {
-    background-color: var(--dsw-alias-interactive-bg-hover);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+    }
   }
 }
 

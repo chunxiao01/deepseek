@@ -6,6 +6,8 @@ export const en = {
   partnerDefaultPrompt: 'Default prompt: {prompt}',
   partnerAdd: 'Add partner',
   partnerEmpty: 'No partners yet. Add one below.',
+  partnerScopeHint:
+    'Switching partners only affects new chats. Existing chats keep the partner settings captured when they were created.',
   partnerName: 'Name',
   partnerNamePlaceholder: 'e.g. Code partner',
   partnerSystemPrompt: 'System prompt',
@@ -124,11 +126,11 @@ export const en = {
     'Estimate context usage before sending; when the threshold is reached, older rounds are compacted first.',
   settingsContextLimit: 'Context limit',
   settingsContextLimitDescription:
-    'In tokens. Default 1,000,000. Used for usage estimates and threshold validation.',
+    'In tokens. Default 1,000,000. Used for the retention budget and threshold validation, not as a server-side hard limit.',
   settingsCompactThreshold: 'Trigger threshold',
   settingsCompactThresholdDescription:
-    'In tokens. Default 900,000. Must be lower than the context limit.',
-  settingsCompactRetainPercent: 'Context kept after compaction (%)',
+    'In tokens. Default 900,000. Must be above the retained context budget and lower than the context limit.',
+  settingsCompactRetainPercent: 'Context kept after compaction',
   settingsCompactRetainPercentDescription:
     'Converted to a token budget from the context limit; that much recent conversation stays verbatim outside the summary. Higher keeps more and compacts less. Default 16%.',
   settingsTokenUnit: 'tokens',

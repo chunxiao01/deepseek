@@ -58,7 +58,15 @@
     object-fit: cover;
   }
 
-  &:hover .remove {
+  @media (hover: hover) {
+    &:hover .remove {
+      opacity: 1;
+    }
+  }
+}
+
+@media (hover: none) {
+  .attachment .remove {
     opacity: 1;
   }
 }
@@ -222,6 +230,7 @@
 @media not all and (min-width: 768px) {
   .wrapper {
     flex-shrink: 0;
+    max-height: calc(var(--app-viewport-height, 100vh) - 120px);
     max-height: calc(var(--app-viewport-height, 100dvh) - 120px);
   }
 
@@ -274,11 +283,22 @@
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition-property: border, background;
-  transition-duration: 0.2s;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out),
+    transform 0.12s ease;
 
-  &:hover:not(:disabled) {
-    background-color: var(--dsw-alias-interactive-bg-hover);
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+    }
   }
 
   &:disabled {
@@ -291,9 +311,29 @@
     color: var(--dsw-alias-brand-text);
     border-color: var(--dsw-alias-button-ghost-active-border);
 
-    &:hover {
-      background-color: var(--dsw-alias-button-ghost-active-hover);
+    @media (hover: hover) {
+      &:hover:not(:disabled) {
+        background-color: var(--dsw-alias-button-ghost-active-hover);
+      }
     }
+  }
+}
+
+/* 开关图标的形变由 ToggleThinkIcon / ToggleSearchIcon 逐帧驱动，这里只负责占位。 */
+.toggleIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle {
+    transition: none;
+  }
+
+  .toggle:active:not(:disabled) {
+    transform: none;
   }
 }
 
@@ -321,12 +361,40 @@
   cursor: pointer;
   transition: background 0.2s ease;
 
-  &:not(.disabled):hover {
-    background: var(--dsw-alias-button-primary-hover);
+  @media (hover: hover) {
+    &:not(.disabled):hover {
+      background: var(--dsw-alias-button-primary-hover);
+    }
   }
 
   &.disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+}
+
+/* 小屏手机收紧开关和操作区，保证两个开关的文字标签不会被自动折叠。 */
+@media not all and (min-width: 440px) {
+  .functionRow {
+    gap: 4px;
+    padding: 10px 6px;
+  }
+
+  .toggles {
+    gap: 5px;
+  }
+
+  .toggle {
+    gap: 2px;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+
+  .right {
+    gap: 0;
+  }
+
+  .sendButton {
+    margin-left: 0;
   }
 }
