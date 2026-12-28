@@ -362,7 +362,7 @@
   transition: background 0.2s ease;
 
   @media (hover: hover) {
-    &:not(.disabled):hover {
+    &:not(.disabled):not(.thinkingButton):hover {
       background: var(--dsw-alias-button-primary-hover);
     }
   }
@@ -370,6 +370,34 @@
   &.disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+}
+
+.thinkingButton {
+  background-color: var(--dsw-alias-button-primary-fill);
+  background-color: color-mix(
+    in srgb,
+    var(--dsw-alias-button-primary-fill) 40%,
+    var(--dsw-alias-bg-base)
+  );
+  cursor: wait;
+}
+
+.thinkingSpinner {
+  display: block;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid transparent;
+  border-top-color: rgba(255, 255, 255, 0.95);
+  border-right-color: rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  animation: chatInputThinkingSpin 0.72s linear infinite;
+}
+
+@keyframes chatInputThinkingSpin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -390,4 +418,114 @@
     font-size: 12px;
   }
 
+}
+
+.textareaWrapperCollapsible .textarea,
+.textareaWrapperCollapsible .mirror {
+  padding-right: 42px;
+}
+
+.textareaCollapsed .mirror {
+  max-height: calc(var(--line-height) * 8 + var(--input-padding-top));
+  overflow: hidden;
+}
+
+.textareaCollapsed .textarea {
+  overflow: hidden;
+}
+
+.textareaCollapsed::after {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  left: 1px;
+  height: 26px;
+  border-radius: 0 0 23px 23px;
+  background: linear-gradient(to bottom, transparent, var(--dsw-specific-input-major));
+  content: '';
+  pointer-events: none;
+}
+
+.collapseToggle {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+
+  &:active {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+      color: var(--dsw-alias-label-primary);
+    }
+  }
+}
+
+.collapseIcon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.18s ease;
+}
+
+.collapseIconExpanded {
+  transform: rotate(180deg);
+}
+
+.recoveryRow {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0 12px 4px;
+}
+
+.recoveryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+    }
+  }
+
+  &:active {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapseIcon {
+    transition: none;
+  }
 }

@@ -212,6 +212,12 @@
   position: absolute;
   inset: 0;
   z-index: 799;
+  background-color: rgba(0, 0, 0, 0.35);
+  -webkit-tap-highlight-color: transparent;
+
+  [data-ds-dark-theme] & {
+    background-color: rgba(0, 0, 0, 0.55);
+  }
 }
 
 .mobile {

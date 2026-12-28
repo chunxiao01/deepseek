@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import clsx from 'clsx'
 import { useTranslate } from '@/i18n'
 import {
   IconBranchOutline16,
+  IconCopyOutline16,
+  IconPlayMediaOutline16,
   IconRefreshOutline16,
+  IconShareOutline16,
+  IconStopFill16,
+  IconTextSelectOutline16,
   IconThumbDownOutline16,
   IconThumbUpOutline16,
+  IconUsageOutline16,
   IconWarningOutline16,
 } from '@/components/base/icons'
 import { describeReply } from '@/services/chat'
@@ -21,6 +27,7 @@ import {
   setMessageFeedback,
 } from '@/services/chat'
 import { stopReadAloud } from '@/services/speech'
+import { describeReadAloudError, toggleReadAloud } from '@/services/speech'
 import type {
   AssistantMessage as AssistantMessageType,
   MessageFeedback,
@@ -30,6 +37,11 @@ import { useSettingsDialogStore } from '@/stores/settingsDialog'
 import { useSearchPanelStore } from '@/stores/searchPanel'
 import { useToastStore } from '@/stores/toast'
 import { useReplyView } from '@/composables/useReplyView'
+import { useDismiss } from '@/composables/useAnchoredPosition'
+import { useLongPress } from '@/composables/useLongPress'
+import { useBackHandler } from '@/composables/useBackHandler'
+import { copyText as copyToClipboard } from '@/utils/clipboard'
+import { useReadAloudStore } from '@/stores/readAloud'
 import IconButton from '@/components/base/IconButton.vue'
 import Button from '@/components/base/Button.vue'
 import Markdown from '@/components/markdown/Markdown.vue'
@@ -40,6 +52,8 @@ import ShareButton from './ShareButton.vue'
 import MessageUsagePopover from './MessageUsagePopover.vue'
 import ReplyArea from './ReplyArea.vue'
 import BranchSwitcher from './BranchSwitcher.vue'
+import MessageActionMenu from './MessageActionMenu.vue'
+import type { MessageMenuItem } from './messageMenu'
 import styles from './AssistantMessage.module.css'
 
 const TOP_UP_URL = 'https://platform.deepseek.com/top_up'
@@ -59,6 +73,7 @@ const view = useReplyView(() => props.message, () => props.streaming)
 const settingsDialogStore = useSettingsDialogStore()
 const searchPanelStore = useSearchPanelStore()
 const toastStore = useToastStore()
+const { messageId: readAloudMessageId, status: readAloudStatus } = storeToRefs(useReadAloudStore())
 const { entry: panelEntry } = storeToRefs(searchPanelStore)
 
 const notice = computed(() => (props.streaming ? null : describeReply(props.message)))
@@ -77,6 +92,13 @@ const responseText = computed(() =>
 const copyText = computed(() => responseText.value || notice.value?.text)
 const hasUsage = computed(() => messageUsageRecords(props.message).length > 0)
 const branchAvailable = computed(() => !props.busy && canBranchReply(props.message))
+const readAloudActive = computed(
+  () => readAloudMessageId.value === props.message.id && readAloudStatus.value !== 'idle'
+)
+const selecting = ref(false)
+const rootRef = ref<HTMLElement | null>(null)
+const usagePopoverRef = ref<{ open: () => void } | null>(null)
+const actionMenuAt = ref<{ x: number; y: number } | null>(null)
 const waiting = computed(
   () =>
     props.streaming &&
@@ -112,10 +134,178 @@ const branch = () => {
     toastStore.show({ key: 'branchCreated' })
   }
 }
+
+const copyMessage = async () => {
+  const text = copyText.value
+  if (!text) {
+    return
+  }
+  if (await copyToClipboard(text)) {
+    toastStore.show({ key: 'copied' })
+  } else {
+    toastStore.show({ key: 'copyFailed' })
+  }
+}
+
+const shareMessage = async () => {
+  const text = copyText.value
+  if (!text) {
+    return
+  }
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ text })
+      return
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return
+      }
+    }
+  }
+  if (await copyToClipboard(text)) {
+    toastStore.show({ key: 'shareCopied' })
+  } else {
+    toastStore.show({ key: 'copyFailed' })
+  }
+}
+
+const readAloud = () => {
+  toggleReadAloud(props.message.id, responseText.value, (error) =>
+    toastStore.show(describeReadAloudError(error))
+  )
+}
+
+const beginTextSelection = async () => {
+  if (!responseText.value) {
+    return
+  }
+  selecting.value = true
+  window.getSelection()?.removeAllRanges()
+  toastStore.show({ key: 'selectTextHint' })
+}
+useDismiss(selecting, [rootRef], () => {
+  selecting.value = false
+  window.getSelection()?.removeAllRanges()
+})
+useBackHandler(() => {
+  if (!selecting.value) {
+    return false
+  }
+  selecting.value = false
+  window.getSelection()?.removeAllRanges()
+  return true
+}, 500)
+
+const menuItems = computed<MessageMenuItem[]>(() => [
+  { key: 'copy', label: t('copy'), icon: IconCopyOutline16, disabled: !copyText.value },
+  {
+    key: 'select',
+    label: t('selectText'),
+    icon: IconTextSelectOutline16,
+    disabled: !responseText.value,
+  },
+  {
+    key: 'regenerate',
+    label: t('regenerate'),
+    icon: IconRefreshOutline16,
+    divider: true,
+    disabled: props.busy || refused.value,
+  },
+  {
+    key: 'like',
+    label: t('like'),
+    icon: IconThumbUpOutline16,
+    active: props.message.feedback === 'like',
+    disabled: props.busy || !responseText.value,
+  },
+  {
+    key: 'dislike',
+    label: t('dislike'),
+    icon: IconThumbDownOutline16,
+    active: props.message.feedback === 'dislike',
+    disabled: props.busy || !responseText.value,
+  },
+  {
+    key: 'read',
+    label: t(readAloudActive.value ? 'ttsStop' : 'ttsPlay'),
+    icon: readAloudActive.value ? IconStopFill16 : IconPlayMediaOutline16,
+    active: readAloudActive.value,
+    disabled: !responseText.value,
+  },
+  { key: 'share', label: t('share'), icon: IconShareOutline16, disabled: !copyText.value },
+  {
+    key: 'branch',
+    label: t('branchInNewChatShort'),
+    icon: IconBranchOutline16,
+    disabled: !branchAvailable.value,
+  },
+  ...(hasUsage.value
+    ? [
+        {
+          key: 'usage',
+          label: t('messageUsageTitle'),
+          icon: IconUsageOutline16,
+          divider: true,
+          disabled: false,
+        },
+      ]
+    : []),
+])
+
+const longPress = useLongPress(
+  (x, y) => {
+    actionMenuAt.value = { x, y }
+  },
+  {
+    enabled: () =>
+      !selecting.value && !props.streaming && !refused.value && Boolean(responseText.value),
+  }
+)
+
+const onActionMenuSelect = (key: string) => {
+  actionMenuAt.value = null
+  switch (key) {
+    case 'copy':
+      void copyMessage()
+      break
+    case 'select':
+      void beginTextSelection()
+      break
+    case 'read':
+      readAloud()
+      break
+    case 'regenerate':
+      regenerate()
+      break
+    case 'like':
+      toggleFeedback('like')
+      break
+    case 'dislike':
+      toggleFeedback('dislike')
+      break
+    case 'share':
+      void shareMessage()
+      break
+    case 'branch':
+      branch()
+      break
+    case 'usage':
+      usagePopoverRef.value?.open()
+      break
+  }
+}
 </script>
 
 <template>
-  <div :class="styles.message">
+  <div
+    ref="rootRef"
+    :class="[styles.message, selecting && styles.selectingText]"
+    @pointerdown="longPress.onPointerdown"
+    @pointermove="longPress.onPointermove"
+    @pointerup="longPress.onPointerup"
+    @pointercancel="longPress.onPointercancel"
+    @contextmenu="longPress.onContextmenu"
+  >
     <ReplyArea
       v-if="!refused"
       :message="message"
@@ -162,6 +352,13 @@ const branch = () => {
           >{{ t('topUp') }}</a></template
         >
       </span>
+    </div>
+    <div
+      v-if="!streaming && message.status === 'stopped' && responseText"
+      :class="styles.stoppedNotice"
+      role="status"
+    >
+      {{ t('messageThinkStopped') }}
     </div>
     <div
       v-if="!streaming && !refused && view.searchResults.length > 0"
@@ -224,10 +421,10 @@ const branch = () => {
           :disabled="!branchAvailable"
           @click="branch"
         />
-        <MessageUsagePopover v-if="hasUsage" :message="message" />
+        <MessageUsagePopover v-if="hasUsage" ref="usagePopoverRef" :message="message" />
       </div>
       <Button
-        v-if="isLast && canContinueReply(message)"
+        v-if="isLast && canContinueReply(message) && message.status !== 'error'"
         variant="outlined"
         size="s"
         :class="styles.continueButton"
@@ -237,5 +434,13 @@ const branch = () => {
         {{ t('continueGenerating') }}
       </Button>
     </div>
+    <MessageActionMenu
+      :open="actionMenuAt !== null"
+      :x="actionMenuAt?.x ?? 0"
+      :y="actionMenuAt?.y ?? 0"
+      :items="menuItems"
+      @select="onActionMenuSelect"
+      @close="actionMenuAt = null"
+    />
   </div>
 </template>

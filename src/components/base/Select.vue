@@ -6,6 +6,7 @@ import {
   useAnchoredPosition,
   useDismiss,
 } from '@/composables/useAnchoredPosition'
+import { useBackHandler } from '@/composables/useBackHandler'
 import { IconCheckOutline16, IconChevronDownOutline14 } from '@/components/base/icons'
 import type { SelectOption } from '@/types/ui'
 import styles from './Select.module.css'
@@ -48,6 +49,13 @@ useDismiss(
   },
   { captureEscape: true }
 )
+useBackHandler(() => {
+  if (!open.value) {
+    return false
+  }
+  open.value = false
+  return true
+}, 1050)
 
 const select = (value: T) => {
   open.value = false

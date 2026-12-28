@@ -1,0 +1,38 @@
+.root {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.thumb {
+  position: absolute;
+  border-radius: 999px;
+  background-color: var(--scroll-color);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  will-change: opacity;
+}
+
+.visible {
+  opacity: 1;
+}
+
+.thumbY {
+  top: 0;
+  right: 2px;
+  width: 4px;
+}
+
+.thumbX {
+  left: 0;
+  bottom: 2px;
+  height: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    transition: none;
+  }
+}

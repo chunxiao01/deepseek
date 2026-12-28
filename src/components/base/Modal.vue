@@ -19,6 +19,7 @@ import {
   useSlots,
 } from 'vue'
 import { useTranslate } from '@/i18n'
+import { useBackHandler } from '@/composables/useBackHandler'
 import { IconCloseOutline16 } from '@/components/base/icons'
 import IconButton from '@/components/base/IconButton.vue'
 import styles from './Modal.module.css'
@@ -67,6 +68,13 @@ const titleId = useId()
 const dialogRef = ref<HTMLDivElement | null>(null)
 
 const token = {}
+useBackHandler(() => {
+  if (openModals.at(-1) !== token) {
+    return false
+  }
+  props.onClose()
+  return true
+}, 1000)
 let cleanup: (() => void) | undefined
 let previousFocus: HTMLElement | null = null
 

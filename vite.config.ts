@@ -65,6 +65,8 @@ export default defineConfig(({ mode }) => {
     define: {
       __API_ORIGIN__: JSON.stringify(apiOrigin),
     },
+    // App 构建不启用 PWA，Web 端的多尺寸图标没有用处，只保留 index.html 引用的 favicon。
+    publicDir: appBuild ? 'public-app' : 'public',
     base: singleFile || appBuild ? './' : env.VITE_BASE_PATH || './',
     build: {
       // 华为 WebView 14.x 的内核是 Chromium 99：JS 也按 Chromium 99 降级转译，

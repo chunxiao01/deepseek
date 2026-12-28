@@ -12,44 +12,33 @@ import {
 } from '@/services/chat'
 import type { AssistantMessage } from '@/services/chat'
 import { useSettingsStore } from '@/stores/settings'
-import {
-  anchoredPositionStyle,
-  useAnchoredPosition,
-  useDismiss,
-  VIEWPORT_PADDING,
-} from '@/composables/useAnchoredPosition'
+import { useDismiss } from '@/composables/useAnchoredPosition'
+import { useBackHandler } from '@/composables/useBackHandler'
 import styles from './MessageUsagePopover.module.css'
 
 const props = defineProps<{ message: AssistantMessage }>()
 const t = useTranslate()
 const settings = useSettingsStore()
 const open = ref(false)
+const anchorRef = ref<HTMLElement | null>(null)
+const sheetRef = ref<HTMLElement | null>(null)
 const cost = computed(() => estimateMessageUsageCost(props.message))
 const priceTable = computed(() => usagePriceTableForModel(props.message.model))
-const { anchorRef, floatingRef, position } = useAnchoredPosition(open, {
-  side: 'top',
-  align: 'end',
-  offset: 8,
-})
-const popoverStyle = computed(() => {
-  const base = anchoredPositionStyle(position.value)
-  const width = floatingRef.value?.getBoundingClientRect().width ?? 0
-  if (!base || width <= 0) {
-    return base
-  }
-  // 弹窗只跟随触发按钮的纵向位置，横向始终在视口中居中，避免靠近右边时被挤到左侧。
-  return {
-    ...base,
-    left: `${Math.max(VIEWPORT_PADDING, (window.innerWidth - width) / 2)}px`,
-  }
-})
+const close = () => {
+  open.value = false
+}
 useDismiss(
   open,
-  [anchorRef, floatingRef],
-  () => {
-    open.value = false
-  }
+  [anchorRef, sheetRef],
+  close
 )
+useBackHandler(() => {
+  if (!open.value) {
+    return false
+  }
+  close()
+  return true
+}, 1000)
 
 const formatCount = (value: number) => value.toLocaleString('en-US')
 const formatMoney = (value: number) =>
@@ -113,6 +102,12 @@ const contextPercent = computed(() => {
     latest.output_tokens
   return Math.max(0, Math.min(100, Math.round((used / settings.contextLimit) * 100)))
 })
+
+defineExpose({
+  open: () => {
+    open.value = true
+  },
+})
 </script>
 
 <template>
@@ -125,67 +120,81 @@ const contextPercent = computed(() => {
       @click="open = !open"
     />
   </span>
-  <Teleport v-if="open && cost" to="body">
-    <div
-      ref="floatingRef"
-      role="dialog"
-      :aria-label="t('messageUsageTitle')"
-      :style="popoverStyle"
-      :class="styles.popover"
+  <Teleport to="body">
+    <Transition
+      :enter-active-class="styles.sheetEnterActive"
+      :leave-active-class="styles.sheetLeaveActive"
+      :enter-from-class="styles.sheetEnterFrom"
+      :leave-to-class="styles.sheetLeaveTo"
     >
-      <div :class="styles.header">
-        <div :class="styles.titleRow">
-          <IconUsageOutline16 />
-          <span>{{ t('messageUsageTitle') }}</span>
-        </div>
-        <div :class="styles.total">
-          <template v-if="cost.priced">
-            {{ formatMoney(cost.totalCost) }} <span :class="styles.unit">元</span>
-          </template>
-          <template v-else>{{ t('usageCostUnavailable') }}</template>
-        </div>
+      <div
+        v-if="open && cost"
+        :class="styles.backdrop"
+        @click.self="close"
+      >
+        <section
+          ref="sheetRef"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="t('messageUsageTitle')"
+          :class="styles.sheet"
+        >
+          <div :class="styles.handle" aria-hidden="true" />
+          <div :class="styles.header">
+            <div :class="styles.titleRow">
+              <IconUsageOutline16 />
+              <span>{{ t('messageUsageTitle') }}</span>
+            </div>
+            <div :class="styles.total">
+              <template v-if="cost.priced">
+                {{ formatMoney(cost.totalCost) }} <span :class="styles.unit">元</span>
+              </template>
+              <template v-else>{{ t('usageCostUnavailable') }}</template>
+            </div>
+          </div>
+          <div v-if="cost.priced" :class="styles.tier">{{ tierNote }}</div>
+          <div :class="styles.divider" />
+          <section v-for="part in parts" :key="part.key" :class="styles.part">
+            <div :class="styles.partTitle">{{ part.label }}</div>
+            <div v-if="cost.priced" :class="styles.row">
+              <span>{{ t('usageUnitPrice') }}</span>
+              <span>
+                {{
+                  cost.tier === 'mixed'
+                    ? t('usagePriceVaries')
+                    : `${part.price} ${t('usagePriceUnit')}`
+                }}
+              </span>
+            </div>
+            <div :class="styles.row">
+              <span>{{ t('usageTokensLabel') }}</span>
+              <span>{{ formatCount(part.tokens) }} tokens</span>
+            </div>
+            <div v-if="cost.priced" :class="styles.row">
+              <span>{{ t('usageAmountLabel') }}</span>
+              <span>{{ formatMoney(part.amount) }} 元</span>
+            </div>
+          </section>
+          <div v-if="contextPercent !== null" :class="styles.footer">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="5.8" fill="none" stroke="var(--dsw-alias-border-l1)" stroke-width="1.5" />
+              <circle
+                cx="8"
+                cy="8"
+                r="5.8"
+                fill="none"
+                stroke="var(--dsw-alias-brand-primary)"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                pathLength="100"
+                :stroke-dasharray="`${contextPercent} 100`"
+                transform="rotate(-90 8 8)"
+              />
+            </svg>
+            <span>{{ t('usageContextUsed', { percent: contextPercent }) }}</span>
+          </div>
+        </section>
       </div>
-      <div v-if="cost.priced" :class="styles.tier">{{ tierNote }}</div>
-      <div :class="styles.divider" />
-      <section v-for="part in parts" :key="part.key" :class="styles.part">
-        <div :class="styles.partTitle">{{ part.label }}</div>
-        <div v-if="cost.priced" :class="styles.row">
-          <span>{{ t('usageUnitPrice') }}</span>
-          <span>
-            {{
-              cost.tier === 'mixed'
-                ? t('usagePriceVaries')
-                : `${part.price} ${t('usagePriceUnit')}`
-            }}
-          </span>
-        </div>
-        <div :class="styles.row">
-          <span>{{ t('usageTokensLabel') }}</span>
-          <span>{{ formatCount(part.tokens) }} tokens</span>
-        </div>
-        <div v-if="cost.priced" :class="styles.row">
-          <span>{{ t('usageAmountLabel') }}</span>
-          <span>{{ formatMoney(part.amount) }} 元</span>
-        </div>
-      </section>
-      <div v-if="contextPercent !== null" :class="styles.footer">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="8" cy="8" r="5.8" fill="none" stroke="var(--dsw-alias-border-l1)" stroke-width="1.5" />
-          <circle
-            cx="8"
-            cy="8"
-            r="5.8"
-            fill="none"
-            stroke="var(--dsw-alias-brand-primary)"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            pathLength="100"
-            :stroke-dasharray="`${contextPercent} 100`"
-            transform="rotate(-90 8 8)"
-          />
-        </svg>
-        <span>{{ t('usageContextUsed', { percent: contextPercent }) }}</span>
-      </div>
-    </div>
+    </Transition>
   </Teleport>
 </template>

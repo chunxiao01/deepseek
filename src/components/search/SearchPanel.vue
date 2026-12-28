@@ -4,12 +4,20 @@ import { useTranslate } from '@/i18n'
 import { IconCloseOutline16 } from '@/components/base/icons'
 import IconButton from '@/components/base/IconButton.vue'
 import { useSearchPanelStore } from '@/stores/searchPanel'
+import { useBackHandler } from '@/composables/useBackHandler'
 import SourceCard from './SourceCard.vue'
 import styles from './SearchPanel.module.css'
 
 const t = useTranslate()
 const searchPanelStore = useSearchPanelStore()
 const { entry, sources } = storeToRefs(searchPanelStore)
+useBackHandler(() => {
+  if (!entry.value) {
+    return false
+  }
+  searchPanelStore.closeSearchPanel()
+  return true
+}, 700)
 </script>
 
 <template>

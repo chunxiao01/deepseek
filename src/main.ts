@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { setupTheme } from '@/composables/useTheme'
 import { ensureKatex } from '@/services/markdown'
+import { bindBackDispatcher } from '@/services/backButton'
 import { pinia } from '@/stores/pinia'
 import './assets/styles/theme.css'
 import './assets/styles/global.css'
@@ -28,5 +29,6 @@ app.use(pinia)
 
 ensureKatex()
 setupTheme()
+bindBackDispatcher()
 
 app.mount('#root')

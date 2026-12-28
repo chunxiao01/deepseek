@@ -12,6 +12,7 @@ import { useSearchPanelStore } from '@/stores/searchPanel'
 import { provideScrollToBottom } from '@/composables/useScrollToBottom'
 import { useTranslate } from '@/i18n'
 import { IconChevronDownOutline14 } from '@/components/base/icons'
+import OverlayScrollbar from '@/components/base/OverlayScrollbar.vue'
 import CompactionMessage from './CompactionMessage.vue'
 import MessageRow from './MessageRow.vue'
 import styles from './MessageList.module.css'
@@ -53,6 +54,7 @@ const scrollRef: { readonly current: HTMLDivElement | null } = {
   },
 }
 const contentRef = ref<HTMLDivElement | null>(null)
+const getScrollTarget = () => scrollRef.current
 const stickyRef = ref(true)
 const scrollingToBottom = ref(false)
 let scrollToBottomFrame = 0
@@ -398,6 +400,7 @@ const retryCompact = () => {
           </div>
         </div>
       </div>
+      <OverlayScrollbar :target="getScrollTarget" axis="y" />
       <Transition
         :enter-active-class="styles.toBottomEnterActive"
         :leave-active-class="styles.toBottomLeaveActive"
@@ -407,7 +410,7 @@ const retryCompact = () => {
         <button
           v-if="showScrollToBottom"
           type="button"
-          :class="styles.toBottom"
+          :class="[styles.toBottom, streaming && styles.toBottomThinking]"
           :aria-label="t('scrollToBottom')"
           @click="scrollToBottomSmooth"
         >

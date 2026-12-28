@@ -6,6 +6,7 @@ import {
   useAnchoredPosition,
   useDismiss,
 } from '@/composables/useAnchoredPosition'
+import { useBackHandler } from '@/composables/useBackHandler'
 import type { MenuOption } from '@/types/ui'
 import styles from './Menu.module.css'
 
@@ -32,6 +33,13 @@ const { anchorRef, floatingRef, position } = useAnchoredPosition<HTMLSpanElement
   { align: 'start', alignOffset: -5, offset: 4 }
 )
 useDismiss(open, [anchorRef, floatingRef], close)
+useBackHandler(() => {
+  if (!open.value) {
+    return false
+  }
+  close()
+  return true
+}, 900)
 
 const selectOption = (option: MenuOption) => {
   open.value = false

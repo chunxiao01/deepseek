@@ -6,6 +6,7 @@ import IconButton from '@/components/base/IconButton.vue'
 import { useChatStore } from '@/stores/chat'
 import { useMobileSiderStore } from '@/stores/mobileSider'
 import { useDismiss } from '@/composables/useAnchoredPosition'
+import { useBackHandler } from '@/composables/useBackHandler'
 import {
   loadSessionSearchDocs,
   searchSessions,
@@ -39,6 +40,13 @@ useDismiss(
   [panelRef],
   () => props.onClose(),
 )
+useBackHandler(() => {
+  if (!props.open) {
+    return false
+  }
+  props.onClose()
+  return true
+}, 900)
 
 const tokens = computed(() => splitQuery(query.value))
 const searching = computed(() => tokens.value.length > 0)

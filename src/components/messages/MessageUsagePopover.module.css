@@ -2,19 +2,66 @@
   display: inline-flex;
 }
 
-.popover {
+.backdrop {
   position: fixed;
+  inset: 0;
   z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.28);
+}
+
+.sheet {
+  position: relative;
   box-sizing: border-box;
-  width: min(330px, calc(100vw - 16px));
-  max-height: calc(100vh - 16px);
-  padding: 16px;
+  width: min(560px, 100vw);
+  max-height: min(82vh, 720px);
+  padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
   overflow-y: auto;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
   background-color: var(--dsw-alias-bg-layer-2);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 -8px 36px rgba(0, 0, 0, 0.16);
   color: var(--dsw-alias-label-primary);
+}
+
+.handle {
+  width: 38px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 99px;
+  background-color: var(--dsw-alias-border-l3);
+}
+
+.sheetEnterActive,
+.sheetLeaveActive {
+  transition: opacity 0.22s ease;
+}
+
+.sheetEnterActive .sheet,
+.sheetLeaveActive .sheet {
+  transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.26, 1);
+}
+
+.sheetEnterFrom,
+.sheetLeaveTo {
+  opacity: 0;
+}
+
+.sheetEnterFrom .sheet,
+.sheetLeaveTo .sheet {
+  transform: translateY(100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheetEnterActive,
+  .sheetLeaveActive,
+  .sheetEnterActive .sheet,
+  .sheetLeaveActive .sheet {
+    transition: none;
+  }
 }
 
 .header {

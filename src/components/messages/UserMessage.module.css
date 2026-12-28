@@ -30,6 +30,7 @@
 }
 
 .bubble {
+  position: relative;
   max-width: calc(100% - 88px);
   box-sizing: border-box;
   padding: 10px 16px;
@@ -40,6 +41,67 @@
   background-color: var(--dsw-specific-bubble);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.bubbleCollapsed {
+  max-height: calc(24px * 8 + 20px);
+  overflow: hidden;
+}
+
+.bubbleCollapsed::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 42px;
+  border-radius: 0 0 22px 22px;
+  background: linear-gradient(
+    to bottom,
+    transparent 8%,
+    var(--dsw-specific-bubble) 82%
+  );
+  content: '';
+  pointer-events: none;
+}
+
+.bubbleToggle {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  background-color: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+
+  &:active {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.bubbleToggleIcon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.18s ease;
+}
+
+.bubbleToggleIconUp {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubbleToggleIcon {
+    transition: none;
+  }
 }
 
 @media not all and (min-width: 440px) {
@@ -109,4 +171,15 @@
   justify-content: flex-end;
   gap: 8px;
   margin: 6px 10px 10px;
+}
+.container {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.selectingText {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
 }

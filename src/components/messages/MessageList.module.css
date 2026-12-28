@@ -23,8 +23,14 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  scrollbar-gutter: stable both-edges;
-  scrollbar-color: var(--scroll-color) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
 
 .toBottom {
@@ -78,6 +84,36 @@
   }
 }
 
+.toBottom::before {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 110deg,
+    var(--dsw-alias-brand-primary) 270deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+  animation: toBottomSpin 0.72s linear infinite;
+}
+
+.toBottomThinking::before {
+  opacity: 1;
+}
+
+@keyframes toBottomSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .toBottomEnterActive,
 .toBottomLeaveActive {
   transition:
@@ -96,6 +132,10 @@
   .toBottomLeaveActive {
     transition: none;
   }
+
+  .toBottom::before {
+    animation: none;
+  }
 }
 
 .scroll {
@@ -105,7 +145,6 @@
 @media not all and (min-width: 768px) {
   .container {
     overflow: hidden;
-    scrollbar-gutter: auto;
   }
 
   .scroll {
@@ -115,7 +154,14 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    scrollbar-color: var(--scroll-color) transparent;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
   }
 }
 

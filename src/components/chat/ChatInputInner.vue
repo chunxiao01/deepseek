@@ -3,13 +3,23 @@ import clsx from 'clsx'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import {
+  IconChevronDownOutline14,
   IconPaperclipOutline16,
+  IconRefreshOutline16,
   IconSendOutline16,
   IconStopFill16,
 } from '@/components/base/icons'
 import { useSettingsStore } from '@/stores/settings'
 import { useIsMobile } from '@/composables/useViewport'
-import { compactSession, sendMessage, stopCompact, stopReply } from '@/services/chat'
+import {
+  canContinueReply,
+  compactSession,
+  continueReply,
+  getVisibleMessages,
+  sendMessage,
+  stopCompact,
+  stopReply,
+} from '@/services/chat'
 import { useChatStore } from '@/stores/chat'
 import {
   EMPTY_DRAFT,
@@ -63,10 +73,34 @@ const compacting = computed(
   () => sessionId.value !== null && Object.hasOwn(compactingSessions.value, sessionId.value)
 )
 const busy = computed(() => streaming.value || compacting.value)
+const latestMessage = computed(() => {
+  const id = sessionId.value
+  const session = id === null ? undefined : chatStore.sessionCache[id]
+  return session ? getVisibleMessages(session).at(-1) : undefined
+})
+const recoverableNetwork = computed(() => {
+  const message = latestMessage.value
+  return !busy.value && message?.role === 'assistant' && message.status === 'error' &&
+    canContinueReply(message)
+})
+const waitingForReply = computed(() => {
+  if (!streaming.value) {
+    return false
+  }
+  const message = latestMessage.value
+  return (
+    message?.role === 'assistant' &&
+    message.status === 'pending' &&
+    message.blocks.length === 0
+  )
+})
 const isMobile = useIsMobile()
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const mirrorRef = ref<HTMLDivElement | null>(null)
 const togglesRef = ref<HTMLDivElement | null>(null)
+const longInput = ref(false)
+const inputCollapsed = ref(false)
 
 let toggleObserver: ResizeObserver | null = null
 
@@ -89,8 +123,31 @@ const updateToggleLabels = () => {
   toggleObserver = observer
 }
 
-onMounted(updateToggleLabels)
-watch(locale, updateToggleLabels, { flush: 'post' })
+const measureLongInput = () => {
+  const mirror = mirrorRef.value
+  if (!mirror) {
+    return
+  }
+  // mirror 末尾带一个换行，所以「超过 8 行」对应 9 行文本高度（9 × 24 + 12 顶部内边距）。
+  longInput.value = mirror.scrollHeight > 228
+  if (!longInput.value) {
+    inputCollapsed.value = false
+  }
+}
+const toggleInputCollapsed = () => {
+  if (longInput.value) {
+    inputCollapsed.value = !inputCollapsed.value
+  }
+}
+watch(text, measureLongInput, { flush: 'post' })
+onMounted(() => {
+  updateToggleLabels()
+  measureLongInput()
+})
+watch(locale, () => {
+  updateToggleLabels()
+  measureLongInput()
+}, { flush: 'post' })
 onBeforeUnmount(() => toggleObserver?.disconnect())
 
 const acceptFiles = (files: File[]) => {
@@ -210,6 +267,22 @@ const stopGeneration = () => {
   }
 }
 
+const continueAfterNetwork = () => {
+  const id = sessionId.value
+  const message = latestMessage.value
+  if (
+    id === null ||
+    busy.value ||
+    message?.role !== 'assistant' ||
+    !canContinueReply(message)
+  ) {
+    return
+  }
+  stopReadAloud()
+  continueReply(id, message.id)
+  focusInput()
+}
+
 const onWrapperClick = (event: MouseEvent) => {
   if (event.target === event.currentTarget) {
     textareaRef.value?.focus({ preventScroll: true })
@@ -217,10 +290,22 @@ const onWrapperClick = (event: MouseEvent) => {
 }
 
 const onTextInput = (event: Event) => {
+  if (inputCollapsed.value) {
+    inputCollapsed.value = false
+  }
   setText((event.target as HTMLTextAreaElement).value)
 }
 
+const onTextareaFocus = () => {
+  if (inputCollapsed.value) {
+    inputCollapsed.value = false
+  }
+}
+
 const onTextareaMousedown = (event: MouseEvent) => {
+  if (inputCollapsed.value) {
+    inputCollapsed.value = false
+  }
   // 首次点击时手动聚焦，避免 Safari 把整个页面滚到输入框位置。
   if (
     isMobile.value &&
@@ -272,7 +357,15 @@ const onFileInputChange = (event: Event) => {
     @click="onWrapperClick"
   >
     <DraftAttachments :items="attachments" :on-retry="retryFile" :on-remove="removeFile" />
-    <div :class="styles.textareaWrapper">
+    <div
+      :class="
+        clsx(
+          styles.textareaWrapper,
+          longInput && styles.textareaWrapperCollapsible,
+          inputCollapsed && styles.textareaCollapsed,
+        )
+      "
+    >
       <textarea
         ref="textareaRef"
         :class="clsx(styles.textarea, recording && isMobile && styles.textareaHidden)"
@@ -285,9 +378,27 @@ const onFileInputChange = (event: Event) => {
         @mousedown="onTextareaMousedown"
         @keydown="onTextareaKeydown"
         @paste="onTextareaPaste"
+        @focus="onTextareaFocus"
       />
       <Spectrum v-if="recording && isMobile" :get-analyser="voice.getAnalyser" />
-      <div :class="styles.mirror" aria-hidden="true">{{ text + '\n' }}</div>
+      <div ref="mirrorRef" :class="styles.mirror" aria-hidden="true">{{ text + '\n' }}</div>
+      <button
+        v-if="longInput"
+        type="button"
+        :class="styles.collapseToggle"
+        :aria-label="t(inputCollapsed ? 'expandInput' : 'collapseInput')"
+        :aria-expanded="!inputCollapsed"
+        @mousedown.prevent
+        @click="toggleInputCollapsed"
+      >
+        <IconChevronDownOutline14 :class="clsx(styles.collapseIcon, !inputCollapsed && styles.collapseIconExpanded)" />
+      </button>
+    </div>
+    <div v-if="recoverableNetwork" :class="styles.recoveryRow">
+      <button type="button" :class="styles.recoveryButton" @click="continueAfterNetwork">
+        <IconRefreshOutline16 />
+        <span>{{ t('continueGenerating') }}</span>
+      </button>
     </div>
     <div :class="styles.functionRow">
       <div ref="togglesRef" :class="styles.toggles">
@@ -344,11 +455,12 @@ const onFileInputChange = (event: Event) => {
         <button
           v-if="busy && sessionId"
           type="button"
-          :class="styles.sendButton"
+          :class="[styles.sendButton, waitingForReply && styles.thinkingButton]"
           :aria-label="compacting ? t('compactStop') : t('chatInputStopButtonTooltip')"
           @click="stopGeneration"
         >
-          <IconStopFill16 />
+          <span v-if="waitingForReply" :class="styles.thinkingSpinner" aria-hidden="true" />
+          <IconStopFill16 v-else />
         </button>
         <button
           v-else
