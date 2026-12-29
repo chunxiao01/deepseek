@@ -21,6 +21,7 @@ import {
 } from '@/services/chat'
 import Markdown from '@/components/markdown/Markdown.vue'
 import ReplyContentItem from './ReplyContentItem.vue'
+import ThinkingPreview from './ThinkingPreview.vue'
 import ReplySearchRow from './ReplySearchRow.vue'
 import ReplyOpenRow from './ReplyOpenRow.vue'
 import ReplyFindRow from './ReplyFindRow.vue'
@@ -89,6 +90,17 @@ const toggleOpen = () => {
   open.value = !open.value
 }
 
+// 正文开始输出后，思考过程自动收起为用时摘要，点击标题仍可展开完整思考。
+watch(
+  () => props.hasResponse,
+  (hasResponse) => {
+    if (hasResponse) {
+      open.value = false
+    }
+  },
+  { immediate: true }
+)
+
 const stepKey = (step: Step, index: number) =>
   step.type === 'thinking' || step.type === 'text' || step.type === 'search'
     ? step.key
@@ -118,7 +130,15 @@ const thinkingContent = (step: ThinkingStep) => step.blocks.map((block) => block
           :is-last="index === view.steps.length - 1"
           :active="isThinkingActive(step)"
         >
+          <ThinkingPreview
+            v-if="!hasResponse"
+            :content="thinkingContent(step)"
+            :loading="isThinkingActive(step)"
+            :cache-key="`${message.id}-${step.key}`"
+            :follow="streaming && isThinkingActive(step)"
+          />
           <Markdown
+            v-else
             :content="thinkingContent(step)"
             :loading="isThinkingActive(step)"
             :cache-key="`${message.id}-${step.key}`"

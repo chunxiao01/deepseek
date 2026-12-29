@@ -5,6 +5,15 @@ import vue from '@vitejs/plugin-vue'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 import { VitePWA } from 'vite-plugin-pwa'
 
+function appStripWebFavicon() {
+  return {
+    name: 'app-strip-web-favicon',
+    transformIndexHtml(html: string) {
+      return html.replace(/^[ \t]*<link\s+rel="icon"[^>]*>[ \t]*\r?\n/m, '')
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
@@ -52,6 +61,8 @@ export default defineConfig(({ mode }) => {
         : appBuild
           ? []
           : [pwa]),
+      // App 图标和启动图由原生工程提供，Web 产物不需要浏览器标签页 favicon。
+      ...(appBuild ? [appStripWebFavicon()] : []),
     ],
     resolve: {
       alias: {
@@ -65,8 +76,8 @@ export default defineConfig(({ mode }) => {
     define: {
       __API_ORIGIN__: JSON.stringify(apiOrigin),
     },
-    // App 构建不启用 PWA，Web 端的多尺寸图标没有用处，只保留 index.html 引用的 favicon。
-    publicDir: appBuild ? 'public-app' : 'public',
+    // App 构建不携带 Web 端的 favicon、PWA 图标和 LICENSE；这些资源由原生工程或 Web 构建负责。
+    publicDir: appBuild ? false : 'public',
     base: singleFile || appBuild ? './' : env.VITE_BASE_PATH || './',
     build: {
       // 华为 WebView 14.x 的内核是 Chromium 99：JS 也按 Chromium 99 降级转译，

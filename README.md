@@ -35,7 +35,7 @@
 pnpm install
 pnpm dev              # http://localhost:8090
 pnpm build            # 类型检查并生成默认静态站点 dist/
-pnpm build:app        # 生成固定 base './'、保留 PWA 的多文件版本 dist-app/
+pnpm build:app        # 生成固定 base './'、不启用 PWA 的多文件版本 dist-app/
 pnpm preview          # 本地预览默认构建
 pnpm build:singlefile # 生成可直接 file:// 打开的单文件版本 dist-singlefile/
 ```
@@ -60,7 +60,7 @@ API 地址与路径前缀会进入浏览器包，不要在其中放置密钥。A
 | --- | --- |
 | `pnpm dev` | 启动 Vite 开发服务器（端口 8090） |
 | `pnpm build` | `vue-tsc --build` 后执行 `vite build`，生成 `dist/`（含 PWA） |
-| `pnpm build:app` | `vite build --mode app`，生成 `dist-app/`：多文件、`base: './'`、保留 PWA |
+| `pnpm build:app` | `vite build --mode app`，生成 `dist-app/`：多文件、`base: './'`、不启用 PWA |
 | `pnpm build:singlefile` | `vite build --mode singlefile`，生成 `dist-singlefile/index.html`（无 PWA） |
 | `pnpm preview` | 预览 `dist/` |
 | `pnpm type-check` | 只运行 Vue/TS 类型检查 |
@@ -85,6 +85,7 @@ pnpm build:app
 ```
 
 - 普通多文件产物（非单文件），不启用 PWA，也不会生成 `sw.js` 或 Web App Manifest。
+- App 的图标与启动图由原生 Android 工程提供；Web 构建不复制 `public/` 中的 favicon、图标或 `LICENSE`，`index.html` 中也不保留浏览器标签页的 favicon 引用。
 - 该 mode 固定使用 `base: './'`，不读取 `VITE_BASE_PATH`；可放在任意相对目录，也可由 WebView/桌面壳加载。
 - 通过 HTTP(S) 或应用内本地协议加载；不是 `file://` 单文件方案，若需直接双击打开仍应使用 `pnpm build:singlefile`。
 

@@ -9,6 +9,7 @@ import {
   isHighlightLoaded,
   loadHighlight,
 } from '@/services/markdown'
+import { normalizeDisplayCode, splitHighlightedHtml } from '@/utils/highlightLines'
 import {
   IconCheckOutline16,
   IconCloseOutline16,
@@ -16,7 +17,6 @@ import {
   IconDownloadOutline16,
 } from '@/components/base/icons'
 import IconButton from '@/components/base/IconButton.vue'
-import OverlayScrollbar from '@/components/base/OverlayScrollbar.vue'
 import { useToastStore } from '@/stores/toast'
 import { copyText } from '@/utils/clipboard'
 import { downloadCodeFile } from '@/utils/codeDownload'
@@ -61,19 +61,21 @@ watch(
   },
   { immediate: true },
 )
-const renderedHtml = computed(() => {
+const highlightCode = (source: string) => {
   const currentLang = lang.value
   const name = currentLang !== null && loaded.value ? currentLang : 'plaintext'
-  return Prism.highlight(props.code, Prism.languages[name]!, name)
-})
+  return Prism.highlight(source, Prism.languages[name]!, name)
+}
+const renderedHtml = computed(() => highlightCode(props.code))
+const highlightedLines = computed(() =>
+  splitHighlightedHtml(highlightCode(normalizeDisplayCode(props.code)))
+)
 const toggleDiagram = () => {
   showDiagram.value = !showDiagram.value
 }
 
 const fullscreen = ref(false)
 const viewerRef = ref<HTMLElement | null>(null)
-const fullscreenPreRef = ref<HTMLElement | null>(null)
-const getFullscreenPre = () => fullscreenPreRef.value
 const copiedFull = ref(false)
 const downloadingFull = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
@@ -183,8 +185,16 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
           <MermaidDiagram :code="code" :loading="loading ?? false" />
         </div>
         <div v-else class="md-code-block" :class="styles.fullscreenBlock">
-          <pre ref="fullscreenPreRef" v-html="renderedHtml"></pre>
-          <OverlayScrollbar :target="getFullscreenPre" axis="both" />
+          <div :class="styles.fullscreenCode">
+            <div
+              v-for="(line, index) in highlightedLines"
+              :key="index"
+              :class="styles.codeLine"
+            >
+              <span :class="styles.lineNumber" aria-hidden="true">{{ index + 1 }}</span>
+              <code :class="styles.lineCode" v-html="line"></code>
+            </div>
+          </div>
         </div>
       </div>
     </div>

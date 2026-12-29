@@ -11,6 +11,7 @@ import type { Message, Session } from '@/services/chat'
 import { useSearchPanelStore } from '@/stores/searchPanel'
 import { provideScrollToBottom } from '@/composables/useScrollToBottom'
 import { useTranslate } from '@/i18n'
+import { SCROLL_BOTTOM_THRESHOLD, shouldPauseStreamFollow } from '@/utils/scrollFollow'
 import { IconChevronDownOutline14 } from '@/components/base/icons'
 import OverlayScrollbar from '@/components/base/OverlayScrollbar.vue'
 import CompactionMessage from './CompactionMessage.vue'
@@ -33,7 +34,7 @@ const getUploadRetryId = (messages: Message[], streaming: boolean) => {
 }
 
 /** 距底部小于该值时视为在底部，流式内容增长时跟随 */
-const STICKY_THRESHOLD = 40
+const STICKY_THRESHOLD = SCROLL_BOTTOM_THRESHOLD
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
 /** 短对话保留原 DOM；消息数达到阈值后才启用窗口化渲染。 */
 const VIRTUALIZE_THRESHOLD = 40
@@ -58,6 +59,10 @@ const getScrollTarget = () => scrollRef.current
 const stickyRef = ref(true)
 const scrollingToBottom = ref(false)
 let scrollToBottomFrame = 0
+/** 回答开始输出时的内容高度；据此统计本次流式输出新增了多少内容。 */
+let streamContentStartHeight: number | null = null
+/** 用户主动点击回到底部或滚回底部后，本次回答剩余内容一直跟随。 */
+let followStreamUntilDone = false
 const scrollTopRef = ref(0)
 const restoreScrollRef = ref<{ messageId: string; top: number } | null>(null)
 const messages = computed(() => getVisibleMessages(props.session))
@@ -107,8 +112,8 @@ const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>(
     overscan: 4,
     enabled: shouldVirtualize.value,
     // 消息在底部增长/追加时保持贴底；长列表采用 end 锚点避免测量变化造成跳动。
-    anchorTo: 'end',
-    followOnAppend: true,
+    anchorTo: stickyRef.value ? 'end' : 'start',
+    followOnAppend: stickyRef.value,
     scrollEndThreshold: STICKY_THRESHOLD,
     getItemKey: (index) => messages.value[index]?.id ?? index,
   })),
@@ -130,10 +135,36 @@ const showScrollToBottom = computed(() => !stickyRef.value && !scrollingToBottom
 
 const scrollToBottom = () => {
   const el = scrollRef.current
-  if (el && stickyRef.value && !scrollingToBottom.value) {
-    el.scrollTop = el.scrollHeight
-    scrollTopRef.value = el.scrollTop
+  const content = contentRef.value
+  if (!el || !stickyRef.value || scrollingToBottom.value) {
+    return
   }
+  if (content && props.streaming) {
+    // 还没产生溢出时持续刷新基线：真正需要"自动跟随一段再松手"的
+    // 是回答开始撑满视口之后新增的内容，而不是此前思考区域的高度。
+    if (streamContentStartHeight === null || el.scrollHeight <= el.clientHeight + 1) {
+      streamContentStartHeight = content.scrollHeight
+    }
+    if (
+      shouldPauseStreamFollow({
+        streaming: props.streaming,
+        following: stickyRef.value,
+        catchingUp: scrollingToBottom.value,
+        resumed: followStreamUntilDone,
+        contentHeight: content.scrollHeight,
+        startContentHeight: streamContentStartHeight,
+        viewportHeight: el.clientHeight,
+        scrollHeight: el.scrollHeight,
+      })
+    ) {
+      // 长回答自动跟随一段后停止：保留当前阅读位置并显示回到底部按钮。
+      stickyRef.value = false
+      scrollTopRef.value = el.scrollTop
+      return
+    }
+  }
+  el.scrollTop = el.scrollHeight
+  scrollTopRef.value = el.scrollTop
 }
 
 const stopScrollToBottomAnimation = () => {
@@ -145,8 +176,8 @@ const stopScrollToBottomAnimation = () => {
 }
 
 /**
- * 用浏览器原生平滑滚动从当前阅读位置追到底部：滚动在合成线程上执行，
- * 不会因流式 Markdown 频繁重绘而掉帧。滚动期间若内容继续增长，会继续追到最新底部。
+ * 从当前阅读位置平滑追到底部。每一帧都重新读取底部目标，因此流式内容继续增长时
+ * 滚动不会停在"点击那一刻"的旧底部；追平后交给直接贴底逻辑，持续跟随到输出完成。
  */
 const scrollToBottomSmooth = () => {
   const el = scrollRef.current
@@ -155,19 +186,21 @@ const scrollToBottomSmooth = () => {
   }
   stopScrollToBottomAnimation()
   const initialTarget = Math.max(0, el.scrollHeight - el.clientHeight)
+  if (props.streaming) {
+    followStreamUntilDone = true
+  }
   if (
     initialTarget - el.scrollTop <= 1 ||
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   ) {
-    el.scrollTop = initialTarget
-    scrollTopRef.value = el.scrollTop
-    stickyRef.value = true
+    finishScrollToBottom(el)
     return
   }
   scrollingToBottom.value = true
-  el.scrollTo({ top: initialTarget, behavior: 'smooth' })
-  let lastTop = el.scrollTop
-  let lastMoveAt = performance.now()
+  const startTop = el.scrollTop
+  const distance = initialTarget - startTop
+  const duration = Math.min(600, Math.max(240, Math.sqrt(distance) * 4.5))
+  const startedAt = performance.now()
   const tick = (now: number) => {
     const current = scrollRef.current
     if (!current || !scrollingToBottom.value) {
@@ -175,17 +208,14 @@ const scrollToBottomSmooth = () => {
       return
     }
     const target = Math.max(0, current.scrollHeight - current.clientHeight)
-    if (target - current.scrollTop <= 1) {
+    const progress = Math.min(1, (now - startedAt) / duration)
+    // smoothstep：起止速度为 0，目标同时在增长也不会产生停顿感。
+    const eased = progress * progress * (3 - 2 * progress)
+    current.scrollTop = startTop + (target - startTop) * eased
+    scrollTopRef.value = current.scrollTop
+    if (progress >= 1 || target - current.scrollTop <= 0.5) {
       finishScrollToBottom(current)
       return
-    }
-    if (Math.abs(current.scrollTop - lastTop) >= 0.5) {
-      lastTop = current.scrollTop
-      lastMoveAt = now
-    } else if (now - lastMoveAt >= 80) {
-      // 原生滚动到达的是旧底部；流式内容又增长了，则沿着新目标继续平滑滚动。
-      lastMoveAt = now
-      current.scrollTo({ top: target, behavior: 'smooth' })
     }
     scrollToBottomFrame = requestAnimationFrame(tick)
   }
@@ -203,6 +233,27 @@ const finishScrollToBottom = (el: HTMLDivElement) => {
   scrollTopRef.value = el.scrollTop
 }
 provideScrollToBottom(scrollToBottom)
+watch(
+  () => props.streaming,
+  (streaming, previous) => {
+    streamContentStartHeight = null
+    followStreamUntilDone = false
+    if (streaming && !previous) {
+      // 新一轮输出从底部重新开始跟随，并重新计算自动松手的位置。
+      stopScrollToBottomAnimation()
+      stickyRef.value = true
+    }
+  },
+  { flush: 'sync' }
+)
+watch(
+  sessionId,
+  () => {
+    streamContentStartHeight = null
+    followStreamUntilDone = false
+  },
+  { flush: 'sync' }
+)
 watch(
   shouldVirtualize,
   () => {
@@ -285,6 +336,9 @@ const attachScrollListener = () => {
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < STICKY_THRESHOLD
     // 仅在用户向上滚动时停止跟随底部，布局或内容增高时保持跟随状态。
     if (nearBottom) {
+      if (!stickyRef.value && props.streaming) {
+        followStreamUntilDone = true
+      }
       stickyRef.value = true
     } else if (el.scrollTop < scrollTopRef.value) {
       stickyRef.value = false
@@ -293,6 +347,7 @@ const attachScrollListener = () => {
   }
   const onScrollIntent = () => {
     if (scrollingToBottom.value) {
+      followStreamUntilDone = false
       stopScrollToBottomAnimation()
     }
   }
