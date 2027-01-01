@@ -16,6 +16,32 @@
   padding: 0 32px 64px;
 }
 
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-bottom: 14px;
+}
+
+.identityName {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .greeting {
   display: flex;
   align-items: center;
@@ -52,7 +78,16 @@
 
   .greeting {
     flex-shrink: 0;
+  }
+
+  .intro {
+    flex-shrink: 0;
+    max-width: 100%;
     margin: auto 0;
+  }
+
+  .identity {
+    margin-bottom: 10px;
   }
 
   .caveat {

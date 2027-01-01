@@ -7,6 +7,8 @@ import { mergeHistory, replaceHistory } from './actions'
 import { useChatStore } from '@/stores/chat'
 import { resolvePinia } from '@/stores/pinia'
 import type { Session } from './types'
+import { useIdentityStore } from '@/stores/identity'
+import type { IdentityProfile } from '@/services/identity/profile'
 
 export type { ArchiveInspection, ArchiveSessionPreview } from '@/services/history/inspectArchive'
 export { BackupError } from '@/services/history/errors'
@@ -44,7 +46,13 @@ export const exportHistory = (): Promise<{ name: string; blob: Blob }> =>
     }
     const { exportArchive } = await import('@/services/history/exportArchive')
     const now = new Date()
-    const blob = await exportArchive(readSessions())
+    let profile: IdentityProfile | null = null
+    try {
+      profile = useIdentityStore(resolvePinia()).snapshot()
+    } catch {
+      // 身份存储异常不应阻断历史导出。
+    }
+    const blob = await exportArchive(readSessions(), profile)
     return { name: backupFileName(now), blob }
   })
 
@@ -63,6 +71,8 @@ export type ImportHistoryResult = {
   imported: number
   /** 与本地完全一致而跳过的重复会话数 */
   skipped: number
+  /** 可选身份恢复结果；未请求恢复时为 none */
+  profileStatus: 'none' | 'restored' | 'restoredWithoutAvatar' | 'invalid' | 'storageFailed'
 }
 
 /**
@@ -72,16 +82,46 @@ export type ImportHistoryResult = {
  */
 export const importHistory = (
   source: ImportSource,
-  options: { sessionIds?: ReadonlySet<string>; onProgress?: ImportProgressCallback } = {}
+  options: {
+    sessionIds?: ReadonlySet<string>
+    onProgress?: ImportProgressCallback
+    restoreProfile?: boolean
+  } = {}
 ): Promise<ImportHistoryResult> =>
   enqueueBackup(async () => {
     if (options.sessionIds?.size === 0) {
-      return { imported: 0, skipped: 0 }
+      return { imported: 0, skipped: 0, profileStatus: 'none' }
     }
     const { checkArchiveFormat, importArchive } = await import('@/services/history/importArchive')
     await checkArchiveFormat(source)
     const result = await mergeHistory(() => importArchive(source, options))
-    return { imported: result.added, skipped: result.skipped }
+    let profileStatus: ImportHistoryResult['profileStatus'] = 'none'
+    if (options.restoreProfile) {
+      try {
+        const { readProfileExtension } = await import('@/services/history/profileArchive')
+        const { listSourceEntries } = await import('@/services/history/source')
+        const entries = await listSourceEntries(source)
+        const extension = await readProfileExtension(source, entries)
+        if (extension.invalid) {
+          profileStatus = 'invalid'
+        } else if (extension.profile) {
+          try {
+            const { avatarsDropped } = await useIdentityStore(resolvePinia()).restoreProfile(
+              extension.profile
+            )
+            profileStatus = avatarsDropped ? 'restoredWithoutAvatar' : 'restored'
+          } catch (error) {
+            profileStatus =
+              error instanceof Error && error.message === 'Invalid identity profile'
+                ? 'invalid'
+                : 'storageFailed'
+          }
+        }
+      } catch {
+        profileStatus = 'invalid'
+      }
+    }
+    return { imported: result.added, skipped: result.skipped, profileStatus }
   })
 
 /** 确认删除后调用：以空历史原子替换全部本地会话与附件，保留 API Key 和其他设置。 */

@@ -76,6 +76,25 @@ export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 /** 单次请求的用量记录；requestedAt 仅用于按高峰/空闲时段估算本轮费用。 */
 export type MessageUsageRecord = MessageUsage & { requestedAt?: number }
 
+/** 单次模型请求的计时；续写时按请求追加。 */
+export type MessageRequestTiming = {
+  /** 真正发出请求的时间 */
+  startedAt: number
+  /** 首次收到模型内容块的时间 */
+  firstTokenAt?: number
+  /** 流结束、停止或出错的时间 */
+  finishedAt?: number
+  /** 本次请求的最终输出 token 数 */
+  outputTokens?: number
+}
+
+/** 本轮服务端工具调用；与 server_tool_use 块按 id 对应。 */
+export type MessageToolTiming = {
+  id: string
+  startedAt: number
+  finishedAt?: number
+}
+
 export type MessageFeedback = 'like' | 'dislike'
 
 export type AssistantMessage = MessageBranch & {
@@ -103,6 +122,10 @@ export type AssistantMessage = MessageBranch & {
   usage?: MessageUsage
   /** 每次请求保存的用量（续写时追加，不覆盖之前请求）；旧消息可能只有 usage。 */
   usageHistory?: MessageUsageRecord[]
+  /** 每次模型请求的耗时与输出量；旧消息、导入的历史可能没有。 */
+  requestTimings?: MessageRequestTiming[]
+  /** 服务端工具调用的耗时；旧消息、导入的历史可能没有。 */
+  toolTimings?: MessageToolTiming[]
   /**
    * 从旧会话分支时继承过来的用量记录条数，只用于避免重复计入本地统计。
    * 分支里继续生成产生的新请求会追加到 usageHistory 末尾，不受此值影响。

@@ -21,6 +21,12 @@ const statusText = computed(() =>
       )
     : props.description,
 )
+
+const suffixText = computed(() =>
+  props.status?.suffix
+    ? t(props.status.suffix.key, props.status.suffix.params)
+    : null,
+)
 </script>
 
 <template>
@@ -32,6 +38,12 @@ const statusText = computed(() =>
         :class="clsx(styles.description, status?.error && styles.error)"
       >
         {{ statusText }}
+      </div>
+      <div
+        v-if="suffixText"
+        :class="clsx(styles.description, status?.suffix?.error && styles.error)"
+      >
+        {{ suffixText }}
       </div>
     </div>
     <slot name="action" />

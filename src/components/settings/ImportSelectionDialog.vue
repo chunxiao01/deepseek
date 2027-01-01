@@ -7,6 +7,9 @@ import { useTranslate } from '@/i18n'
 import { formatDate } from '@/utils/format'
 import type { ArchiveSessionPreview } from '@/services/chat'
 import type { HistoryImport } from '@/composables/useHistoryImport'
+import IdentityAvatar from '@/components/messages/IdentityAvatar.vue'
+import { isDefaultIdentityProfile } from '@/services/identity/profile'
+import { useIdentityStore } from '@/stores/identity'
 import styles from './Settings.module.css'
 
 /** 归档体积展示：不足 1 MB 时按 KB 取整，避免出现 0 KB。 */
@@ -19,8 +22,13 @@ const formatBytes = (bytes: number): string =>
 const props = defineProps<{ historyImport: HistoryImport }>()
 
 const t = useTranslate()
-const { inspection, selected, cancel, confirm, toggle, toggleAll } = props.historyImport
+const { inspection, selected, restoreProfile, cancel, confirm, toggle, toggleAll } =
+  props.historyImport
+const identityStore = useIdentityStore()
 const query = ref('')
+
+const profile = computed(() => inspection.value?.profile ?? null)
+const currentIdentityIsDefault = computed(() => isDefaultIdentityProfile(identityStore.profile))
 
 const keyword = computed(() => query.value.trim().toLowerCase())
 
@@ -55,6 +63,10 @@ const itemMeta = (session: ArchiveSessionPreview) => {
 
 const onToggleAll = (checked: boolean) => toggleAll(visibleIds.value, checked)
 
+const onRestoreProfileChange = (checked: boolean) => {
+  restoreProfile.value = checked
+}
+
 const toggleFor = (id: string) => (checked: boolean) => toggle(id, checked)
 
 const onRowClick = (id: string) => toggle(id, !selected.value.has(id))
@@ -72,6 +84,56 @@ const onQueryInput = (event: Event) => {
     :on-close="cancel"
   >
     <div :class="styles.importSelectionHint">{{ t('historyImportSelectionHint') }}</div>
+    <div v-if="inspection?.profileInvalid" :class="styles.importIdentityWarning" role="status">
+      {{ t('historyProfileInvalid') }}
+    </div>
+    <section v-else-if="profile" :class="styles.importIdentity" aria-labelledby="history-profile-title">
+      <div :class="styles.importIdentityHeader">
+        <h3 id="history-profile-title" :class="styles.importIdentityTitle">
+          {{ t('historyProfilePreviewTitle') }}
+        </h3>
+        <p :class="styles.importIdentityHint">{{ t('historyProfilePreviewDescription') }}</p>
+      </div>
+      <div :class="styles.importIdentityPreview">
+        <div :class="styles.importIdentityParty">
+          <IdentityAvatar
+            role="user"
+            :size="36"
+            :avatar="profile.user.avatar"
+            :label="t('identityAvatarLabel', { name: profile.user.nickname || t('identityUserDefaultName') })"
+          />
+          <span :class="styles.importIdentityName">
+            {{ profile.user.nickname || t('identityUserDefaultName') }}
+          </span>
+        </div>
+        <div :class="styles.importIdentityParty">
+          <IdentityAvatar
+            role="ai"
+            :size="36"
+            :avatar="profile.ai.avatar"
+            :label="t('identityAvatarLabel', { name: profile.ai.nickname || t('identityAiDefaultName') })"
+          />
+          <span :class="styles.importIdentityName">
+            {{ profile.ai.nickname || t('identityAiDefaultName') }}
+          </span>
+        </div>
+      </div>
+      <div :class="styles.importIdentityOption">
+        <Checkbox
+          :checked="restoreProfile"
+          :on-change="onRestoreProfileChange"
+          :ariaLabel="t('historyProfileRestore')"
+        />
+        <span :class="styles.importIdentityOptionLabel">{{ t('historyProfileRestore') }}</span>
+      </div>
+      <p :class="styles.importIdentityHint">
+        {{
+          currentIdentityIsDefault
+            ? t('historyProfileDefaultNotice')
+            : t('historyProfileOverwriteNotice')
+        }}
+      </p>
+    </section>
     <div v-if="total === 0" :class="styles.importSelectionHint">{{ t('historyImportEmpty') }}</div>
     <template v-else>
       <div :class="styles.importSelectAll">

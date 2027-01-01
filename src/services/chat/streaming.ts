@@ -350,6 +350,7 @@ export const streamReply = async (
         const settings = settingsStore()
         const session = getSession(sessionId)
         const reasoningEffort = initial.reasoningEffort ?? settings.reasoningEffort
+        const requestStartedAt = Date.now()
         const events = streamMessage(
           settings.apiKey ?? '',
           {
@@ -381,7 +382,7 @@ export const streamReply = async (
             updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
             runtime.titleRequests.delete(controller)
           }
-          reply = applyEvent(reply, event, Date.now(), blockIndexes)
+          reply = applyEvent(reply, event, Date.now(), blockIndexes, requestStartedAt)
           if (document.visibilityState === 'hidden') {
             flush()
           } else {

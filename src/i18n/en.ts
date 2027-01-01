@@ -185,7 +185,7 @@ export const en = {
   historyImportSearchPlaceholder: 'Search chat titles',
   historyImportSearchEmpty: 'No matching chats',
   historyImportDescription:
-    'Importing chat history merges it into your existing chats and keeps existing content. Supports ZIP files exported from DeepSeek.',
+    'Importing chat history merges it into your existing chats and keeps existing content. Supports ZIP files exported from DeepSeek; archives exported by this app can also restore identity settings when you choose.',
   historyImportedOne: 'Merged 1 chat',
   historyImported: 'Merged {count} chats',
   historyImportedWithSkipped: 'Merged {count} chats, skipped {skipped} duplicates',
@@ -198,7 +198,7 @@ export const en = {
   historyExportNativeUnsupported: 'This version of the app cannot save files directly. Please update the app or export from a browser.',
   exportAllLabel: 'Export all chats',
   historyExportDescription:
-    'Includes all chat history and locally stored images. Other attachments retain file details only. Your API Key is not included.',
+    'Includes all chat history and locally stored images. Other attachments retain file details only. Your API Key is not included. If you customized your user or AI identity, its nicknames, avatars, and visibility settings are included and can be optionally restored on import.',
   exportAllDownload: 'Download',
   deleteAllSessions: 'Delete all chats',
   deleteAllSessionsModalTitle: 'Once deleted, all chats will be cleared and cannot be recovered.',

@@ -3,10 +3,11 @@ import { resolvePinia } from '@/stores/pinia'
 import { useSettingsStore } from '@/stores/settings'
 import { en } from './en.js'
 import { enExtra, zhExtra } from './extra.js'
+import { enIdentity, zhIdentity } from './identity.js'
 import { zh } from './zh.js'
 
-const zhMessages = { ...zh, ...zhExtra }
-const enMessages = { ...en, ...enExtra }
+const zhMessages = { ...zh, ...zhExtra, ...zhIdentity }
+const enMessages = { ...en, ...enExtra, ...enIdentity }
 
 export type TranslationKey = keyof typeof zhMessages
 export type TranslationParams = Record<string, string | number>

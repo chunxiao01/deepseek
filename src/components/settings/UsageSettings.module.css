@@ -393,6 +393,10 @@
   }
 }
 
+.detailTotal {
+  margin-left: auto;
+}
+
 .chartEmpty {
   padding: 18px 0;
   color: var(--dsw-alias-label-tertiary);

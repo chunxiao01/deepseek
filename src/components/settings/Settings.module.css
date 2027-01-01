@@ -583,6 +583,82 @@
   line-height: 18px;
 }
 
+.importIdentity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background-color: var(--dsw-alias-border-l1);
+}
+
+.importIdentityHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.importIdentityTitle {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.importIdentityHint {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.importIdentityPreview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.importIdentityParty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.importIdentityName {
+  overflow: hidden;
+  max-width: 160px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.importIdentityOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.importIdentityOptionLabel {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.importIdentityWarning {
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  line-height: 18px;
+  background-color: var(--dsw-alias-state-error-bg, var(--dsw-alias-interactive-bg-hover));
+}
+
 .importSelectAll {
   display: flex;
   align-items: center;

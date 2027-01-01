@@ -53,6 +53,7 @@ import MessageUsagePopover from './MessageUsagePopover.vue'
 import ReplyArea from './ReplyArea.vue'
 import BranchSwitcher from './BranchSwitcher.vue'
 import MessageActionMenu from './MessageActionMenu.vue'
+import IdentityHeader from './IdentityHeader.vue'
 import type { MessageMenuItem } from './messageMenu'
 import styles from './AssistantMessage.module.css'
 
@@ -306,6 +307,7 @@ const onActionMenuSelect = (key: string) => {
     @pointercancel="longPress.onPointercancel"
     @contextmenu="longPress.onContextmenu"
   >
+    <IdentityHeader role="ai" align="start" />
     <ReplyArea
       v-if="!refused"
       :message="message"

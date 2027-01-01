@@ -1,6 +1,7 @@
 import * as db from '@/services/storage/chatDb'
 import type {
   AssistantMessage,
+  Message,
   MessageUsageRecord,
   Session,
 } from './types.js'
@@ -168,4 +169,264 @@ export const estimateMessageUsageCost = (message: AssistantMessage): MessageUsag
     tier: tiers.size > 1 ? 'mixed' : latestTier,
     latestTier,
   }
+}
+
+export type ReplyPerformanceStats = {
+  /** 本轮所有已完成模型请求的耗时之和；计时缺失时为 null。 */
+  modelDurationMs: number | null
+  /** 工具调用耗时之和；没有工具调用为 0，计时缺失时为 null。 */
+  toolDurationMs: number | null
+  /** 各次请求从发出到首 token 的平均毫秒数。 */
+  averageTtftMs: number | null
+  /** 输出 tokens / 首 token 到结束的总时长（秒）。 */
+  outputTokensPerSecond: number | null
+}
+
+const isCompletedTiming = (request: NonNullable<AssistantMessage['requestTimings']>[number]) =>
+  request.finishedAt !== undefined && request.finishedAt >= request.startedAt
+
+const messageToolDuration = (message: AssistantMessage): number | null => {
+  const calls = message.blocks.filter(
+    (block): block is Extract<AssistantMessage['blocks'][number], { type: 'server_tool_use' }> =>
+      block.type === 'server_tool_use'
+  )
+  if (calls.length === 0) {
+    return 0
+  }
+  let total = 0
+  for (const call of calls) {
+    const timing = message.toolTimings?.find((item) => item.id === call.id)
+    if (
+      !timing ||
+      timing.finishedAt === undefined ||
+      timing.finishedAt < timing.startedAt
+    ) {
+      return null
+    }
+    total += timing.finishedAt - timing.startedAt
+  }
+  return total
+}
+
+/** 单条助手回复的耗时与速度；旧消息缺少计时字段时返回 null 而不是估算值。 */
+export const getReplyPerformanceStats = (message: AssistantMessage): ReplyPerformanceStats => {
+  const records = messageUsageRecords(message)
+  const requests = message.requestTimings ?? []
+  const timingComplete =
+    records.length > 0 && requests.length === records.length && requests.every(isCompletedTiming)
+
+  let modelDurationMs: number | null = null
+  let totalTtft = 0
+  let ttftCount = 0
+  let totalOutputTokens = 0
+  let totalDecodeMs = 0
+  let rateComplete = records.length > 0 && requests.length >= records.length
+  for (const request of requests) {
+    const ttft =
+      request.firstTokenAt !== undefined && request.firstTokenAt >= request.startedAt
+        ? request.firstTokenAt - request.startedAt
+        : undefined
+    if (ttft !== undefined) {
+      totalTtft += ttft
+      ttftCount += 1
+    } else if ((request.outputTokens ?? 0) > 0) {
+      rateComplete = false
+    }
+    if ((request.outputTokens ?? 0) > 0) {
+      if (
+        request.firstTokenAt === undefined ||
+        request.finishedAt === undefined ||
+        request.finishedAt <= request.firstTokenAt
+      ) {
+        rateComplete = false
+      } else {
+        totalOutputTokens += request.outputTokens ?? 0
+        totalDecodeMs += request.finishedAt - request.firstTokenAt
+      }
+    }
+  }
+
+  if (timingComplete) {
+    modelDurationMs = requests.reduce(
+      (total, request) => total + (request.finishedAt! - request.startedAt),
+      0
+    )
+  }
+  return {
+    modelDurationMs,
+    toolDurationMs: messageToolDuration(message),
+    averageTtftMs:
+      timingComplete && ttftCount === requests.filter((request) => (request.outputTokens ?? 0) > 0).length
+        ? totalTtft / ttftCount
+        : null,
+    outputTokensPerSecond:
+      timingComplete && rateComplete && totalOutputTokens > 0 && totalDecodeMs > 0
+        ? (totalOutputTokens * 1000) / totalDecodeMs
+        : null,
+  }
+}
+
+export type ConversationStats = {
+  /** 当前分支的用户消息数 */
+  rounds: number
+  /** 模型请求次数 + 服务端工具调用次数 */
+  steps: number
+  modelDurationMs: number | null
+  toolDurationMs: number | null
+  averageTtftMs: number | null
+  outputTokensPerSecond: number | null
+}
+
+/** 当前分支整个会话的统计；只使用真实保存的计时，不把缺失的数据当成 0。 */
+export const getConversationStats = (messages: Message[]): ConversationStats => {
+  const assistants = messages.filter(
+    (message): message is AssistantMessage => message.role === 'assistant'
+  )
+  let rounds = 0
+  let steps = 0
+  let toolCalls = 0
+  let hasRequests = false
+  let modelComplete = true
+  let modelDurationMs = 0
+  let toolsComplete = true
+  let toolDurationMs = 0
+  let hasToolCalls = false
+  let totalTtft = 0
+  let ttftCount = 0
+  let ttftComplete = true
+  let totalOutputTokens = 0
+  let totalDecodeMs = 0
+  let rateComplete = true
+
+  for (const message of messages) {
+    if (message.role === 'user') {
+      rounds += 1
+    }
+  }
+  for (const message of assistants) {
+    const records = messageUsageRecords(message)
+    const requests = message.requestTimings ?? []
+    steps += records.length
+    toolCalls += message.blocks.filter((block) => block.type === 'server_tool_use').length
+    if (records.length > 0) {
+      hasRequests = true
+      const timingComplete =
+        requests.length === records.length && requests.every(isCompletedTiming)
+      if (!timingComplete) {
+        modelComplete = false
+        ttftComplete = false
+        rateComplete = false
+      } else {
+        for (const request of requests) {
+          modelDurationMs += request.finishedAt! - request.startedAt
+          const output = request.outputTokens ?? 0
+          if (output > 0) {
+            if (
+              request.firstTokenAt === undefined ||
+              request.finishedAt === undefined ||
+              request.finishedAt <= request.firstTokenAt
+            ) {
+              ttftComplete = false
+              rateComplete = false
+              continue
+            }
+            totalTtft += request.firstTokenAt - request.startedAt
+            ttftCount += 1
+            totalOutputTokens += output
+            totalDecodeMs += request.finishedAt - request.firstTokenAt
+          }
+        }
+      }
+    }
+    const toolDuration = messageToolDuration(message)
+    const hasCalls = message.blocks.some((block) => block.type === 'server_tool_use')
+    if (hasCalls) {
+      hasToolCalls = true
+    }
+    if (toolDuration === null) {
+      toolsComplete = false
+    } else if (hasCalls) {
+      toolDurationMs += toolDuration
+    }
+  }
+  steps += toolCalls
+  return {
+    rounds,
+    steps,
+    modelDurationMs: hasRequests && modelComplete ? modelDurationMs : null,
+    toolDurationMs: hasToolCalls && toolsComplete ? toolDurationMs : hasToolCalls ? null : 0,
+    averageTtftMs: hasRequests && ttftComplete && ttftCount > 0 && ttftCount === totalOutputRequests(assistants) ? totalTtft / ttftCount : null,
+    outputTokensPerSecond:
+      hasRequests && rateComplete && totalOutputTokens > 0 && totalDecodeMs > 0
+        ? (totalOutputTokens * 1000) / totalDecodeMs
+        : null,
+  }
+}
+
+const totalOutputRequests = (messages: AssistantMessage[]) =>
+  messages.reduce(
+    (total, message) =>
+      total + (message.requestTimings ?? []).filter((request) => (request.outputTokens ?? 0) > 0).length,
+    0
+  )
+
+export type UsageRangeDays = 7 | 30 | 90
+
+export type UsageChartBucket = UsageTotals & {
+  key: string
+  startDate: string
+  endDate: string
+  startTimestamp: number
+  endTimestamp: number
+}
+
+/**
+ * 把每日用量排成固定数量的柱：近 7/30 天每天一根，近 90 天每 3 天汇总为一根。
+ * 日期桶始终对齐到本地自然日，最后一根以 anchor 当天结束。
+ */
+export const buildUsageChartBuckets = (
+  days: UsageDay[],
+  rangeDays: UsageRangeDays,
+  anchor = new Date()
+): UsageChartBucket[] => {
+  const count = rangeDays === 90 ? 30 : rangeDays
+  const span = rangeDays === 90 ? 3 : 1
+  const byDate = new Map(days.map((day) => [day.date, day]))
+  const endOfToday = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())
+  const buckets: UsageChartBucket[] = []
+  for (let index = 0; index < count; index += 1) {
+    const end = new Date(
+      endOfToday.getFullYear(),
+      endOfToday.getMonth(),
+      endOfToday.getDate() - (count - 1 - index) * span
+    )
+    const start = new Date(
+      end.getFullYear(),
+      end.getMonth(),
+      end.getDate() - (span - 1)
+    )
+    const bucket: UsageChartBucket = {
+      ...emptyUsageTotals(),
+      key: `${localDateKey(start.getTime())}:${localDateKey(end.getTime())}`,
+      startDate: localDateKey(start.getTime()),
+      endDate: localDateKey(end.getTime()),
+      startTimestamp: start.getTime(),
+      endTimestamp: end.getTime(),
+    }
+    for (let offset = 0; offset < span; offset += 1) {
+      const date = localDateKey(
+        new Date(start.getFullYear(), start.getMonth(), start.getDate() + offset).getTime()
+      )
+      const day = byDate.get(date)
+      if (!day) {
+        continue
+      }
+      bucket.cacheHitInput += day.cacheHitInput
+      bucket.cacheMissInput += day.cacheMissInput
+      bucket.output += day.output
+      bucket.requests += day.requests
+    }
+    buckets.push(bucket)
+  }
+  return buckets
 }

@@ -21,6 +21,7 @@ export { default as IconNewChatOutline20 } from './icons/IconNewChatOutline20.vu
 export { default as IconPanelLeftOutline16 } from './icons/IconPanelLeftOutline16.vue'
 export { default as IconPinOutline16 } from './icons/IconPinOutline16.vue'
 export { default as IconPaperclipOutline16 } from './icons/IconPaperclipOutline16.vue'
+export { default as IconIdentityOutline16 } from './icons/IconIdentityOutline16.vue'
 export { default as IconPartnerOutline16 } from './icons/IconPartnerOutline16.vue'
 export { default as IconRefreshOutline16 } from './icons/IconRefreshOutline16.vue'
 export { default as IconSendOutline16 } from './icons/IconSendOutline16.vue'

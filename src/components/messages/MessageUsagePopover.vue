@@ -7,10 +7,13 @@ import {
 } from '@/components/base/icons'
 import {
   estimateMessageUsageCost,
+  getConversationStats,
+  getVisibleMessages,
   messageUsageRecords,
   usagePriceTableForModel,
 } from '@/services/chat'
 import type { AssistantMessage } from '@/services/chat'
+import { useChatStore } from '@/stores/chat'
 import { useSettingsStore } from '@/stores/settings'
 import { useDismiss } from '@/composables/useAnchoredPosition'
 import { useBackHandler } from '@/composables/useBackHandler'
@@ -19,6 +22,7 @@ import styles from './MessageUsagePopover.module.css'
 const props = defineProps<{ message: AssistantMessage }>()
 const t = useTranslate()
 const settings = useSettingsStore()
+const chat = useChatStore()
 const open = ref(false)
 const anchorRef = ref<HTMLElement | null>(null)
 const sheetRef = ref<HTMLElement | null>(null)
@@ -89,7 +93,7 @@ const tierNote = computed(() => {
   return t('usageIdlePriceNote')
 })
 
-const contextPercent = computed(() => {
+const contextUsage = computed(() => {
   const records = messageUsageRecords(props.message)
   const latest = records.at(-1)
   if (!latest || settings.contextLimit <= 0) {
@@ -100,7 +104,82 @@ const contextPercent = computed(() => {
     latest.cache_creation_input_tokens +
     latest.cache_read_input_tokens +
     latest.output_tokens
-  return Math.max(0, Math.min(100, Math.round((used / settings.contextLimit) * 100)))
+  return {
+    percent: Math.max(0, Math.min(100, Math.round((used / settings.contextLimit) * 100))),
+    used,
+    limit: settings.contextLimit,
+  }
+})
+
+const conversationStats = computed(() => {
+  const session = chat.activeId ? chat.sessionCache[chat.activeId] : undefined
+  return getConversationStats(session ? getVisibleMessages(session) : [])
+})
+
+const formatDuration = (milliseconds: number | null) => {
+  if (milliseconds === null) {
+    return '—'
+  }
+  const value = Math.max(0, milliseconds)
+  if (value === 0) {
+    return t('usageDurationSeconds', { seconds: '0' })
+  }
+  if (value < 10_000) {
+    return t('usageDurationSeconds', { seconds: Number((value / 1000).toFixed(1)).toString() })
+  }
+  const totalSeconds = Math.round(value / 1000)
+  if (totalSeconds < 60) {
+    return t('usageDurationSeconds', { seconds: String(totalSeconds) })
+  }
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  if (hours > 0) {
+    if (seconds === 0) {
+      return t('usageDurationHoursMinutes', {
+        hours: String(hours),
+        minutes: String(minutes),
+      })
+    }
+    return t('usageDurationHoursMinutesSeconds', {
+      hours: String(hours),
+      minutes: String(minutes),
+      seconds: String(seconds),
+    })
+  }
+  return t('usageDurationMinutesSeconds', {
+    minutes: String(minutes),
+    seconds: String(seconds),
+  })
+}
+
+const conversationRows = computed(() => {
+  const stats = conversationStats.value
+  return [
+    {
+      key: 'model',
+      label: t('usageModelDuration'),
+      value: formatDuration(stats.modelDurationMs),
+    },
+    {
+      key: 'tool',
+      label: t('usageToolDuration'),
+      value: formatDuration(stats.toolDurationMs),
+    },
+    {
+      key: 'ttft',
+      label: t('usageAverageTtft'),
+      value: formatDuration(stats.averageTtftMs),
+    },
+    {
+      key: 'tps',
+      label: t('usageOutputSpeed'),
+      value:
+        stats.outputTokensPerSecond === null
+          ? '—'
+          : `${Math.round(stats.outputTokensPerSecond).toLocaleString('en-US')} tok/s`,
+    },
+  ]
 })
 
 defineExpose({
@@ -175,23 +254,37 @@ defineExpose({
               <span>{{ formatMoney(part.amount) }} 元</span>
             </div>
           </section>
-          <div v-if="contextPercent !== null" :class="styles.footer">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="8" cy="8" r="5.8" fill="none" stroke="var(--dsw-alias-border-l1)" stroke-width="1.5" />
-              <circle
-                cx="8"
-                cy="8"
-                r="5.8"
-                fill="none"
-                stroke="var(--dsw-alias-brand-primary)"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                pathLength="100"
-                :stroke-dasharray="`${contextPercent} 100`"
-                transform="rotate(-90 8 8)"
-              />
-            </svg>
-            <span>{{ t('usageContextUsed', { percent: contextPercent }) }}</span>
+          <div :class="styles.divider" />
+          <div :class="[styles.row, styles.summaryRow]">
+            <span>{{ t('usageConversationTitle') }}</span>
+            <span>{{ t('usageConversationTurns', { rounds: conversationStats.rounds, steps: conversationStats.steps }) }}</span>
+          </div>
+          <div v-for="row in conversationRows" :key="row.key" :class="styles.row">
+            <span>{{ row.label }}</span>
+            <span :class="styles.value">{{ row.value }}</span>
+          </div>
+          <div v-if="contextUsage !== null" :class="styles.footer">
+            <div :class="styles.contextRow">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="8" cy="8" r="5.8" fill="none" stroke="var(--dsw-alias-border-l1)" stroke-width="1.5" />
+                <circle
+                  cx="8"
+                  cy="8"
+                  r="5.8"
+                  fill="none"
+                  stroke="var(--dsw-alias-brand-primary)"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  pathLength="100"
+                  :stroke-dasharray="`${contextUsage.percent} 100`"
+                  transform="rotate(-90 8 8)"
+                />
+              </svg>
+              <span>{{ t('usageContextUsed', { percent: contextUsage.percent }) }}</span>
+            </div>
+            <div :class="styles.contextTokens">
+              {{ formatCount(contextUsage.used) }} / {{ formatCount(contextUsage.limit) }} tokens
+            </div>
           </div>
         </section>
       </div>

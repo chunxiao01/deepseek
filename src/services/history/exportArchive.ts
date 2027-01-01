@@ -4,6 +4,8 @@ import { EXPORT_FORMAT_VERSION, type Manifest, type SessionIndexEntry } from './
 import { INDEX_PATH, MANIFEST_PATH, imagePath, sessionPath } from './paths.js'
 import { toIndexEntry, toSessionFile } from './toArchive.js'
 import { writeArchive } from './zipWriter.js'
+import { createProfileExtension, type ProfileArchiveEntry } from './profileArchive'
+import type { IdentityProfile } from '@/services/identity/profile'
 
 const json = (value: unknown) => new Blob([JSON.stringify(value)], { type: 'application/json' })
 
@@ -12,7 +14,8 @@ const json = (value: unknown) => new Blob([JSON.stringify(value)], { type: 'appl
  * 只写出本地有原件的图片，每个会话目录各写一份；其他附件只有元数据。
  */
 export const exportArchive = async (
-  sessions: Iterable<Session> | AsyncIterable<Session>
+  sessions: Iterable<Session> | AsyncIterable<Session>,
+  profile?: IdentityProfile | null
 ): Promise<Blob> => {
   const manifest: Manifest = { export_format_version: EXPORT_FORMAT_VERSION }
   const entries = [{ name: MANIFEST_PATH, blob: json(manifest) }]
@@ -46,5 +49,14 @@ export const exportArchive = async (
     index.push(toIndexEntry(data))
   }
   entries.push({ name: INDEX_PATH, blob: json(index) })
-  return writeArchive(entries.concat(imageEntries))
+  let profileEntries: ProfileArchiveEntry[] = []
+  if (profile) {
+    try {
+      profileEntries = createProfileExtension(profile)
+    } catch {
+      // 身份信息是附加数据，序列化失败时仍应导出完整历史。
+      profileEntries = []
+    }
+  }
+  return writeArchive(entries.concat(imageEntries, profileEntries))
 }

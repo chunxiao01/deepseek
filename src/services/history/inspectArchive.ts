@@ -3,6 +3,8 @@ import { loadIndex, loadManifest } from './archiveCache.js'
 import { parseFilesPath, parseSessionPath } from './paths.js'
 import { listSourceEntries, type ImportSource } from './source.js'
 import { ArchiveError, isZipFile } from './zipReader.js'
+import { readProfileExtension } from './profileArchive'
+import type { IdentityProfile } from '@/services/identity/profile'
 
 /** 导入前展示的单个会话元信息。 */
 export type ArchiveSessionPreview = {
@@ -21,6 +23,10 @@ export type ArchiveInspection = {
   sessions: ArchiveSessionPreview[]
   /** 全部条目的压缩后字节数 */
   bytes: number
+  /** 归档携带且校验通过的可选身份设置；旧归档或无效扩展为 null */
+  profile: IdentityProfile | null
+  /** 归档携带了损坏/不一致的身份扩展；不影响会话列表与导入 */
+  profileInvalid: boolean
 }
 
 /**
@@ -35,6 +41,7 @@ export const inspectArchive = async (source: ImportSource): Promise<ArchiveInspe
     const entries = await listSourceEntries(source)
     await loadManifest(source)
     const index = await loadIndex(source)
+    const identity = await readProfileExtension(source, entries)
 
     const sizes = new Map<string, { bytes: number; fileCount: number }>()
     const add = (id: string, bytes: number) => {
@@ -77,7 +84,7 @@ export const inspectArchive = async (source: ImportSource): Promise<ArchiveInspe
           fileCount: size.fileCount,
         }
       })
-    return { sessions, bytes }
+    return { sessions, bytes, profile: identity.profile, profileInvalid: identity.invalid }
   } catch (error) {
     throw error instanceof ArchiveError ? new BackupError('backupIncomplete') : error
   }

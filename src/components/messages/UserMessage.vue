@@ -27,6 +27,7 @@ import BranchSwitcher from './BranchSwitcher.vue'
 import MessageFile from './MessageFile.vue'
 import CopyButton from './CopyButton.vue'
 import MessageActionMenu from './MessageActionMenu.vue'
+import IdentityHeader from './IdentityHeader.vue'
 import type { MessageMenuItem } from './messageMenu'
 import styles from './UserMessage.module.css'
 
@@ -274,6 +275,7 @@ const onActionMenuSelect = (key: string) => {
       )
     "
   >
+    <IdentityHeader role="user" align="end" />
     <div
       v-if="message.files.length > 0"
       :class="

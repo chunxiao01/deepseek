@@ -10,6 +10,7 @@ import type {
   AssistantMessage,
   FileAttachment,
   Message,
+  MessageRequestTiming,
   MessageUsageRecord,
   ReplyBlock,
   ReplyStatus,
@@ -66,6 +67,37 @@ const updateBlock = (
   return { ...reply, blocks }
 }
 
+const updateLastRequestTiming = (
+  reply: AssistantMessage,
+  update: (timing: MessageRequestTiming) => MessageRequestTiming
+): AssistantMessage => {
+  const timings = reply.requestTimings
+  if (!timings?.length) {
+    return reply
+  }
+  const last = timings[timings.length - 1]!
+  const updated = update(last)
+  return updated === last
+    ? reply
+    : { ...reply, requestTimings: [...timings.slice(0, -1), updated] }
+}
+
+const finishToolTiming = (reply: AssistantMessage, id: string, now: number): AssistantMessage => {
+  const timings = reply.toolTimings
+  if (!timings) {
+    return reply
+  }
+  let changed = false
+  const updated = timings.map((timing) => {
+    if (timing.id !== id || timing.finishedAt !== undefined) {
+      return timing
+    }
+    changed = true
+    return { ...timing, finishedAt: now }
+  })
+  return changed ? { ...reply, toolTimings: updated } : reply
+}
+
 /**
  * 把一个流式事件合并进回复：只追加可识别的内容块，用本次请求的临时索引映射处理增量。
  * 跳过的块不占位；续写直接追加到已有内容之后，message_delta 更新结束原因与累计用量。
@@ -74,15 +106,31 @@ export const applyEvent = (
   reply: AssistantMessage,
   event: MessageStreamEvent,
   now: number,
-  blockIndexes: Map<number, number>
+  blockIndexes: Map<number, number>,
+  requestStartedAt = now
 ): AssistantMessage => {
-  const next: AssistantMessage =
+  let next: AssistantMessage =
     reply.status === 'streaming' ? reply : { ...reply, status: 'streaming' }
+  if (event.type === 'content_block_start' || event.type === 'content_block_delta') {
+    next = updateLastRequestTiming(next, (timing) =>
+      timing.firstTokenAt === undefined ? { ...timing, firstTokenAt: now } : timing
+    )
+  }
   switch (event.type) {
     case 'message_start': {
       const usage = event.message.usage
+      const previousTimings = (next.requestTimings ?? []).map((timing) =>
+        timing.finishedAt === undefined ? { ...timing, finishedAt: now } : timing
+      )
+      const withTiming: AssistantMessage = {
+        ...next,
+        requestTimings: [
+          ...previousTimings,
+          { startedAt: requestStartedAt, ...(usage ? { outputTokens: usage.output_tokens } : {}) },
+        ],
+      }
       if (!usage) {
-        return { ...next, usage: next.usage }
+        return { ...withTiming, usage: next.usage }
       }
       // 续写会产生新的请求；把之前的 usage 留作历史记录，再追加本次请求。
       const previous: MessageUsageRecord[] = reply.usageHistory?.length
@@ -91,7 +139,7 @@ export const applyEvent = (
           ? [reply.usage]
           : []
       return {
-        ...next,
+        ...withTiming,
         usage,
         usageHistory: [...previous, { ...usage, requestedAt: now }],
       }
@@ -103,8 +151,23 @@ export const applyEvent = (
         // 客户端工具内容不保存；未完成的工具往返也不能作为续写前缀。
         return event.content_block.type === 'tool_use' ? { ...next, prefix: false } : next
       }
-      blockIndexes.set(event.index, next.blocks.length)
-      return { ...next, blocks: [...next.blocks, block] }
+      let withToolTimings = next
+      if (event.content_block.type === 'server_tool_use') {
+        withToolTimings = {
+          ...next,
+          toolTimings: [
+            ...(next.toolTimings ?? []),
+            { id: event.content_block.id, startedAt: now },
+          ],
+        }
+      } else if (
+        event.content_block.type === 'web_search_tool_result' ||
+        event.content_block.type === 'web_fetch_tool_result'
+      ) {
+        withToolTimings = finishToolTiming(next, event.content_block.tool_use_id, now)
+      }
+      blockIndexes.set(event.index, withToolTimings.blocks.length)
+      return { ...withToolTimings, blocks: [...withToolTimings.blocks, block] }
     }
     case 'content_block_delta': {
       const index = blockIndexes.get(event.index)
@@ -154,14 +217,27 @@ export const applyEvent = (
           usageHistory = [{ ...event.usage, requestedAt: now }]
         }
       }
+      let requestTimings = next.requestTimings
+      if (event.usage && requestTimings?.length) {
+        const last = requestTimings[requestTimings.length - 1]!
+        requestTimings = [
+          ...requestTimings.slice(0, -1),
+          { ...last, outputTokens: event.usage.output_tokens },
+        ]
+      }
       return {
         ...next,
         stopReason: event.delta.stop_reason,
         stopDetails: event.delta.stop_details,
         usage,
         ...(usageHistory ? { usageHistory } : {}),
+        ...(requestTimings ? { requestTimings } : {}),
       }
     }
+    case 'message_stop':
+      return updateLastRequestTiming(next, (timing) =>
+        timing.finishedAt === undefined ? { ...timing, finishedAt: now } : timing
+      )
     default:
       return next
   }
@@ -176,19 +252,31 @@ export const settleReply = (
   status: Extract<ReplyStatus, 'done' | 'stopped' | 'error'>,
   now: number,
   error?: AssistantMessage['error']
-): AssistantMessage => ({
-  ...reply,
-  status,
-  error,
-  blocks: reply.blocks.flatMap((block): ReplyBlock[] => {
-    if (reply.stopReason === 'refusal' && (block.type === 'thinking' || block.type === 'text')) {
-      return []
-    }
-    return block.type === 'thinking' && block.startedAt !== undefined && block.endedAt === undefined
-      ? [{ ...block, endedAt: now }]
-      : [block]
-  }),
-})
+): AssistantMessage => {
+  const requestTimings = reply.requestTimings?.map((timing) =>
+    timing.finishedAt === undefined ? { ...timing, finishedAt: now } : timing
+  )
+  const toolTimings = reply.toolTimings?.map((timing) =>
+    timing.finishedAt === undefined ? { ...timing, finishedAt: now } : timing
+  )
+  return {
+    ...reply,
+    status,
+    error,
+    blocks: reply.blocks.flatMap((block): ReplyBlock[] => {
+      if (reply.stopReason === 'refusal' && (block.type === 'thinking' || block.type === 'text')) {
+        return []
+      }
+      return block.type === 'thinking' &&
+        block.startedAt !== undefined &&
+        block.endedAt === undefined
+        ? [{ ...block, endedAt: now }]
+        : [block]
+    }),
+    ...(requestTimings ? { requestTimings } : {}),
+    ...(toolTimings ? { toolTimings } : {}),
+  }
+}
 
 /** 回复里所有文本块拼起来，用于复制与判断是否有回答 */
 export const getReplyText = (reply: AssistantMessage) =>

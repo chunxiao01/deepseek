@@ -7,6 +7,7 @@ import Modal from '@/components/base/Modal.vue'
 import {
   IconDataOutline16,
   IconChatOutline16,
+  IconIdentityOutline16,
   IconPartnerOutline16,
   IconSettingsOutline16,
 } from '@/components/base/icons'
@@ -30,6 +31,7 @@ import ModelSettings from './ModelSettings.vue'
 import PartnerSettings from './PartnerSettings.vue'
 import SettingCell from './SettingCell.vue'
 import ThemeSetting from './ThemeSetting.vue'
+import IdentitySettings from './IdentitySettings.vue'
 import TtsVoiceSetting from './TtsVoiceSetting.vue'
 import UsageSettings from './UsageSettings.vue'
 import styles from './Settings.module.css'
@@ -61,6 +63,11 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: Component
     value: 'general',
     label: 'settingDialogAsideGeneralOptionLabel',
     icon: IconSettingsOutline16,
+  },
+  {
+    value: 'identity',
+    label: 'identitySettingsTitle',
+    icon: IconIdentityOutline16,
   },
   {
     value: 'chat',
@@ -108,6 +115,7 @@ const handleClose = () => {
         <TtsVoiceSetting />
         <LocationSetting />
       </template>
+      <IdentitySettings v-else-if="section === 'identity'" />
       <ChatSettings v-else-if="section === 'chat'" />
       <PartnerSettings v-else-if="section === 'partner'" />
       <template v-else>

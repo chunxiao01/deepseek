@@ -6,10 +6,11 @@ import IconButton from '@/components/base/IconButton.vue'
 import { IconRefreshOutline16 } from '@/components/base/icons'
 import { getUserBalance, type UserBalance } from '@/services/api'
 import {
+  buildUsageChartBuckets,
   emptyUsageTotals,
   loadUsageSummary,
-  localDateKey,
-  type UsageDay,
+  type UsageChartBucket,
+  type UsageRangeDays,
   type UsageSummary,
   type UsageTotals,
 } from '@/services/chat'
@@ -104,37 +105,16 @@ const formatTime = (timestamp: number) =>
     minute: '2-digit',
   })
 
-const rangeOptions: { value: 7 | 30 | 90; label: TranslationKey }[] = [
+const rangeOptions: { value: UsageRangeDays; label: TranslationKey }[] = [
   { value: 7, label: 'usageRange7' },
   { value: 30, label: 'usageRange30' },
   { value: 90, label: 'usageRange90' },
 ]
-const rangeDays = ref<7 | 30 | 90>(7)
+const rangeDays = ref<UsageRangeDays>(7)
 
-type ChartDay = UsageDay & { timestamp: number }
-
-const chartDays = computed<ChartDay[]>(() => {
-  const count = rangeDays.value
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const byDate = new Map((usage.value?.days ?? []).map((day) => [day.date, day]))
-  const result: ChartDay[] = []
-  for (let offset = count - 1; offset >= 0; offset -= 1) {
-    const date = new Date(today)
-    date.setDate(today.getDate() - offset)
-    const key = localDateKey(date.getTime())
-    const found = byDate.get(key)
-    result.push({
-      date: key,
-      timestamp: date.getTime(),
-      cacheHitInput: found?.cacheHitInput ?? 0,
-      cacheMissInput: found?.cacheMissInput ?? 0,
-      output: found?.output ?? 0,
-      requests: found?.requests ?? 0,
-    })
-  }
-  return result
-})
+const chartDays = computed<UsageChartBucket[]>(() =>
+  buildUsageChartBuckets(usage.value?.days ?? [], rangeDays.value)
+)
 
 const rangeTotals = computed<UsageTotals>(() => {
   const totals = emptyUsageTotals()
@@ -154,13 +134,13 @@ const rangeTokenTotal = computed(
 const maxDayTotal = computed(() =>
   Math.max(
     0,
-    ...chartDays.value.map((day) => day.cacheHitInput + day.cacheMissInput + day.output)
+    ...chartDays.value.map((bucket) => bucket.cacheHitInput + bucket.cacheMissInput + bucket.output)
   )
 )
 
-const dayTotal = (day: UsageDay) => day.cacheHitInput + day.cacheMissInput + day.output
+const dayTotal = (day: UsageTotals) => day.cacheHitInput + day.cacheMissInput + day.output
 
-const barHeight = (day: UsageDay) =>
+const barHeight = (day: UsageTotals) =>
   maxDayTotal.value === 0 ? 0 : (dayTotal(day) / maxDayTotal.value) * 100
 
 const segmentHeight = (value: number, total: number) => (total === 0 ? 0 : (value / total) * 100)
@@ -179,6 +159,11 @@ const dayLabel = (timestamp: number) => {
   return `${date.getMonth() + 1}/${date.getDate()}`
 }
 
+const bucketLabel = (bucket: UsageChartBucket) =>
+  bucket.startDate === bucket.endDate
+    ? dayLabel(bucket.startTimestamp)
+    : `${dayLabel(bucket.startTimestamp)}–${dayLabel(bucket.endTimestamp)}`
+
 const showAxisLabel = (index: number) => {
   const count = chartDays.value.length
   if (index === count - 1) {
@@ -188,8 +173,8 @@ const showAxisLabel = (index: number) => {
   return index % step === 0
 }
 
-const dayAriaLabel = (day: ChartDay) =>
-  `${dayLabel(day.timestamp)}: ${t('usageInputCacheHit')} ${formatInteger(day.cacheHitInput)}, ${t('usageInputCacheMiss')} ${formatInteger(day.cacheMissInput)}, ${t('usageOutput')} ${formatInteger(day.output)}`
+const dayAriaLabel = (day: UsageChartBucket) =>
+  `${bucketLabel(day)}: ${t('usageInputCacheHit')} ${formatInteger(day.cacheHitInput)}, ${t('usageInputCacheMiss')} ${formatInteger(day.cacheMissInput)}, ${t('usageOutput')} ${formatInteger(day.output)}`
 </script>
 
 <template>
@@ -290,6 +275,9 @@ const dayAriaLabel = (day: ChartDay) =>
             <div :class="styles.rangeMeta">
               {{ t('usageRangeTotal', { count: formatInteger(rangeTokenTotal) }) }} ·
               {{ t('usageRequestCount', { count: rangeTotals.requests }) }}
+              <template v-if="rangeDays === 90">
+                · {{ t('usageChartBucketNote') }}
+              </template>
             </div>
           </div>
           <div :class="styles.ranges" role="group" :aria-label="t('usageChartTitle')">
@@ -317,7 +305,7 @@ const dayAriaLabel = (day: ChartDay) =>
           <div :class="styles.chart">
             <button
               v-for="(day, index) in chartDays"
-              :key="day.date"
+              :key="day.key"
               type="button"
               :class="[styles.day, activeDay === day && styles.dayActive]"
               :aria-label="dayAriaLabel(day)"
@@ -342,16 +330,17 @@ const dayAriaLabel = (day: ChartDay) =>
                 </span>
               </span>
               <span :class="styles.axisLabel">
-                <template v-if="showAxisLabel(index)">{{ dayLabel(day.timestamp) }}</template>
+                <template v-if="showAxisLabel(index)">{{ dayLabel(day.endTimestamp) }}</template>
               </span>
             </button>
           </div>
           <div :class="styles.chartDetail">
             <template v-if="activeDay">
-              <strong>{{ dayLabel(activeDay.timestamp) }}</strong>
+              <strong>{{ bucketLabel(activeDay) }}</strong>
               <span>{{ t('usageInputCacheHit') }} {{ formatInteger(activeDay.cacheHitInput) }}</span>
               <span>{{ t('usageInputCacheMiss') }} {{ formatInteger(activeDay.cacheMissInput) }}</span>
               <span>{{ t('usageOutput') }} {{ formatInteger(activeDay.output) }}</span>
+              <strong :class="styles.detailTotal">{{ formatInteger(dayTotal(activeDay)) }} tokens</strong>
             </template>
             <span v-else>{{ t('usageChartHint') }}</span>
           </div>

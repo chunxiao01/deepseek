@@ -176,7 +176,7 @@ export const zh = {
   historyImportSearchPlaceholder: '搜索对话标题',
   historyImportSearchEmpty: '没有匹配的对话',
   historyImportDescription:
-    '导入历史对话会合并到现有对话并保留原有内容，支持 DeepSeek 导出的 ZIP 文件。',
+    '导入历史对话会合并到现有对话并保留原有内容，支持 DeepSeek 导出的 ZIP 文件；本应用导出的归档还可按需恢复身份设置。',
   historyImportedOne: '已合并 1 个对话',
   historyImported: '已合并 {count} 个对话',
   historyImportedWithSkipped: '已合并 {count} 个对话，跳过 {skipped} 个重复对话',
@@ -189,7 +189,7 @@ export const zh = {
   historyExportNativeUnsupported: '当前 App 版本不支持直接保存，请更新 App 或改用浏览器导出。',
   exportAllLabel: '导出所有历史对话',
   historyExportDescription:
-    '包含所有历史对话及本地图片原件；其他附件仅保留文件信息，不包含 API Key。',
+    '包含所有历史对话及本地图片原件；其他附件仅保留文件信息，不包含 API Key。若已自定义用户或 AI 身份，还会附带昵称、头像和显示设置，导入时可选择是否恢复。',
   exportAllDownload: '下载',
   deleteAllSessions: '删除所有对话',
   deleteAllSessionsModalTitle: '删除后，所有对话都将被清空且无法找回',

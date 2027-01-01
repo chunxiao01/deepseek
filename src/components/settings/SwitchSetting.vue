@@ -6,6 +6,7 @@ defineProps<{
   label: string
   description: string
   checked: boolean
+  disabled?: boolean
   onChange: (checked: boolean) => void
 }>()
 </script>
@@ -13,7 +14,12 @@ defineProps<{
 <template>
   <SettingCell :label="label" :description="description" :status="null">
     <template #action>
-      <Switch :checked="checked" :on-change="onChange" :ariaLabel="label" />
+      <Switch
+        :checked="checked"
+        :on-change="onChange"
+        :ariaLabel="label"
+        :disabled="disabled"
+      />
     </template>
   </SettingCell>
 </template>
